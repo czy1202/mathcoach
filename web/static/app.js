@@ -1207,38 +1207,43 @@
       // 官方答案默认收起，点右下角“答案”直接展开，不用跳转真题页。
       const answerText = String(item.answer || "").trim();
       const solutionText = String(item.solution || "").trim();
-      const hasAnswer = Boolean(answerText || solutionText);
 
       const panel = document.createElement("div");
       panel.className = "related-answer";
       panel.hidden = true;
-      if (hasAnswer) {
-        if (answerText) {
+
+      function renderAnswerContent(answer, solution) {
+        panel.textContent = "";
+        if (!answer && !solution) {
+          const empty = document.createElement("p");
+          empty.className = "related-answer-empty";
+          empty.textContent = "这道题暂未收录官方答案。";
+          panel.appendChild(empty);
+          return;
+        }
+        if (answer) {
           const label = document.createElement("p");
           label.className = "related-answer-label";
           label.textContent = "官方答案";
           panel.appendChild(label);
           const value = document.createElement("div");
           value.className = "related-answer-value rendered";
-          value.innerHTML = renderMarkdown(answerText);
+          value.innerHTML = renderMarkdown(answer);
           panel.appendChild(value);
         }
-        if (solutionText) {
+        if (solution) {
           const label = document.createElement("p");
           label.className = "related-answer-label";
           label.textContent = "参考解答";
           panel.appendChild(label);
           const body = document.createElement("div");
           body.className = "related-answer-solution rendered";
-          body.innerHTML = renderMarkdown(solutionText);
+          body.innerHTML = renderMarkdown(solution);
           panel.appendChild(body);
         }
-      } else {
-        const empty = document.createElement("p");
-        empty.className = "related-answer-empty";
-        empty.textContent = "这道题暂未收录官方答案。";
-        panel.appendChild(empty);
       }
+
+      renderAnswerContent(answerText, solutionText);
 
       const footer = document.createElement("div");
       footer.className = "related-footer";
@@ -1248,11 +1253,54 @@
       toggle.className = "related-answer-toggle";
       toggle.textContent = "答案";
       toggle.setAttribute("aria-expanded", "false");
-      if (!hasAnswer) {
+
+      let answerLoaded = Boolean(answerText || solutionText);
+      let answerLoading = false;
+
+      // 老响应或会话恢复可能没有带答案字段，点击时再按 id 拉一次。
+      async function loadAnswer() {
+        if (answerLoaded || answerLoading || !item.id) {
+          return answerLoaded;
+        }
+        answerLoading = true;
         toggle.disabled = true;
-        toggle.title = "暂无官方答案";
+        toggle.textContent = "加载中…";
+        try {
+          const response = await fetch(
+            `/api/problem/${encodeURIComponent(item.id)}`,
+          );
+          if (!response.ok) throw new Error("answer request failed");
+          const data = await response.json();
+          renderAnswerContent(
+            String(data.answer || "").trim(),
+            String(data.solution || "").trim(),
+          );
+          answerLoaded = Boolean(data.answer || data.solution);
+        } catch (err) {
+          renderAnswerContent("", "");
+          answerLoaded = false;
+        } finally {
+          answerLoading = false;
+          toggle.textContent = answerLoaded ? "答案" : "暂无答案";
+          toggle.disabled = !answerLoaded;
+        }
+        return answerLoaded;
       }
-      toggle.addEventListener("click", () => {
+
+      if (!answerLoaded && !item.id) {
+        toggle.disabled = true;
+        toggle.textContent = "暂无答案";
+      }
+
+      toggle.addEventListener("click", async () => {
+        if (panel.hidden && !answerLoaded) {
+          const loaded = await loadAnswer();
+          if (!loaded) return;
+          panel.hidden = false;
+          toggle.textContent = "收起答案";
+          toggle.setAttribute("aria-expanded", "true");
+          return;
+        }
         const opening = panel.hidden;
         panel.hidden = !opening;
         toggle.textContent = opening ? "收起答案" : "答案";

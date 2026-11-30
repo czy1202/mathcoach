@@ -384,6 +384,17 @@ class RelatedProblem(BaseModel):
     score: float = 0.0
 
 
+class ProblemAnswer(BaseModel):
+    """单题答案接口：相关真题卡片的“答案”按钮按需拉取。"""
+
+    id: str = ""
+    source: str = ""
+    question: str = ""
+    display_question: str = ""
+    answer: str = ""
+    solution: str = ""
+
+
 class PaperProblem(BaseModel):
     """一份试卷中的一道题；题干来自题库，不由模型复述。"""
 
@@ -1190,6 +1201,28 @@ def get_paper(
     if payload is None:
         raise HTTPException(status_code=404, detail="没有找到符合条件的真题。")
     return payload
+
+
+@app.get("/api/problem/{problem_id}", response_model=ProblemAnswer)
+def get_problem_answer(problem_id: str) -> ProblemAnswer:
+    """按题目 id 返回官方答案与参考解答，供相关真题卡片按需展开。"""
+    if not index_available():
+        raise HTTPException(
+            status_code=503,
+            detail="题库未构建，请先在项目根目录运行 python -m rag.build。",
+        )
+    index = load_problem_index()
+    problem = index.get(problem_id)
+    if not problem:
+        raise HTTPException(status_code=404, detail="没有找到这道真题。")
+    return ProblemAnswer(
+        id=str(problem.get("id") or problem_id),
+        source=str(problem.get("source") or ""),
+        question=str(problem.get("question") or ""),
+        display_question=display_text_for(problem),
+        answer=ensure_display_math(problem.get("answer") or ""),
+        solution=ensure_display_math(problem.get("solution") or ""),
+    )
 
 
 @app.post("/api/ask/cancel")

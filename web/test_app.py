@@ -529,6 +529,34 @@ def test_fast_mode_still_returns_related_problems(monkeypatch, tmp_path):
     assert r"$\frac{1}{2}$" in related[0]["solution"]
 
 
+def test_problem_answer_endpoint(monkeypatch):
+    """相关真题卡片按 id 拉取官方答案。"""
+
+    class FakeIndex:
+        def get(self, problem_id):
+            if problem_id != "p1":
+                return None
+            return {
+                "id": "p1",
+                "source": "第1届 初赛 第1题",
+                "question": "题干",
+                "answer": r"\frac{1}{2}",
+                "solution": r"由定义得 \frac{1}{2}。",
+            }
+
+    monkeypatch.setattr(web_app, "index_available", lambda: True)
+    monkeypatch.setattr(web_app, "load_problem_index", lambda: FakeIndex())
+
+    response = client.get("/api/problem/p1")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["answer"] == r"$\frac{1}{2}$"
+    assert r"$\frac{1}{2}$" in data["solution"]
+
+    missing = client.get("/api/problem/nope")
+    assert missing.status_code == 404
+
+
 def test_ask_rejects_blank_question():
     """只有空白的题目应被拒绝。"""
     response = client.post("/api/ask", json={"question": "   "})
