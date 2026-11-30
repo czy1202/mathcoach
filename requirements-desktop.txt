@@ -1,0 +1,12 @@
+# 桌面版（PyInstaller）单独使用的依赖。
+# 不包含 sentence-transformers / torch：桌面版检索固定走 BM25。
+fastapi==0.162.0
+uvicorn==0.54.0
+python-multipart==0.0.33
+openai==3.7.0
+python-dotenv==1.2.2
+httpx==0.28.1
+pillow==12.3.0
+numpy==2.3.5
+sympy==1.14.0
+pymupdf==1.28.2

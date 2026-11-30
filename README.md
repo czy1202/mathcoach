@@ -90,6 +90,27 @@ python -m web.app
 
 不需要安装 Ollama，也不需要自己的服务器。
 
+### 桌面版（Windows，无需安装 Python）
+
+从 GitHub **Releases** 下载 `mathcoach-win64.zip`，解压后：
+
+1. 双击 `mathcoach.exe`
+2. 按提示粘贴自己的 DeepSeek API Key（输入不显示，仅保存在本机 `.env`）
+3. 服务启动后会自动打开 `http://127.0.0.1:8000`
+
+关闭窗口即停止服务。首次运行时 Windows SmartScreen 可能拦截，点
+“更多信息 → 仍要运行”即可。
+
+桌面版是轻量包：内置知识库，但不打包 BGE/torch，检索固定使用 BM25
+（Recall@1 约 74.5%，混合检索为 83.0%）。需要完整混合检索时，用源码方式运行。
+
+自己构建桌面版：
+
+```bat
+build_exe.bat
+:: 产物：dist\mathcoach\mathcoach.exe，以及 dist\mathcoach-win64.zip
+```
+
 ### 开发者命令
 
 ```bash
