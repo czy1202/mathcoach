@@ -372,12 +372,14 @@ class ToolInfo(BaseModel):
 
 
 class RelatedProblem(BaseModel):
-    """相关真题卡片。只含题干和出处，解答由模型另行组织。"""
+    """相关真题卡片：题干、出处，以及可展开的官方答案与参考解答。"""
 
     id: str = ""
     source: str = ""
     question: str = ""
     display_question: str = ""
+    answer: str = ""
+    solution: str = ""
     knowledge_points: list[str] = Field(default_factory=list)
     score: float = 0.0
 
@@ -823,6 +825,12 @@ def _attach_related_display(hits: list[dict]) -> None:
         display = display_text_for(problem)
         if display:
             hit["display_question"] = display
+        # 卡片右下角的“答案”按钮直接展开官方答案/参考解答，
+        # 和“查看真题”页使用同一份数据与公式清洗逻辑。
+        if problem.get("answer"):
+            hit["answer"] = ensure_display_math(problem["answer"])
+        if problem.get("solution"):
+            hit["solution"] = ensure_display_math(problem["solution"])
 
 
 def _attach_paper_display(index, groups: list[dict]) -> None:

@@ -1204,6 +1204,65 @@
         card.appendChild(tagRow);
       }
 
+      // 官方答案默认收起，点右下角“答案”直接展开，不用跳转真题页。
+      const answerText = String(item.answer || "").trim();
+      const solutionText = String(item.solution || "").trim();
+      const hasAnswer = Boolean(answerText || solutionText);
+
+      const panel = document.createElement("div");
+      panel.className = "related-answer";
+      panel.hidden = true;
+      if (hasAnswer) {
+        if (answerText) {
+          const label = document.createElement("p");
+          label.className = "related-answer-label";
+          label.textContent = "官方答案";
+          panel.appendChild(label);
+          const value = document.createElement("div");
+          value.className = "related-answer-value rendered";
+          value.innerHTML = renderMarkdown(answerText);
+          panel.appendChild(value);
+        }
+        if (solutionText) {
+          const label = document.createElement("p");
+          label.className = "related-answer-label";
+          label.textContent = "参考解答";
+          panel.appendChild(label);
+          const body = document.createElement("div");
+          body.className = "related-answer-solution rendered";
+          body.innerHTML = renderMarkdown(solutionText);
+          panel.appendChild(body);
+        }
+      } else {
+        const empty = document.createElement("p");
+        empty.className = "related-answer-empty";
+        empty.textContent = "这道题暂未收录官方答案。";
+        panel.appendChild(empty);
+      }
+
+      const footer = document.createElement("div");
+      footer.className = "related-footer";
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "related-answer-toggle";
+      toggle.textContent = "答案";
+      toggle.setAttribute("aria-expanded", "false");
+      if (!hasAnswer) {
+        toggle.disabled = true;
+        toggle.title = "暂无官方答案";
+      }
+      toggle.addEventListener("click", () => {
+        const opening = panel.hidden;
+        panel.hidden = !opening;
+        toggle.textContent = opening ? "收起答案" : "答案";
+        toggle.setAttribute("aria-expanded", String(opening));
+      });
+
+      footer.appendChild(toggle);
+      card.appendChild(panel);
+      card.appendChild(footer);
+
       listEl.appendChild(card);
     });
 

@@ -503,6 +503,17 @@ def test_fast_mode_still_returns_related_problems(monkeypatch, tmp_path):
         web_app, "search_past_problems", lambda query, k=3: payload
     )
 
+    class FakeIndex:
+        def get(self, problem_id):
+            return {
+                "id": problem_id,
+                "question": "一道相似的极限题",
+                "answer": r"\frac{1}{2}",
+                "solution": r"由定义得 \frac{1}{2}。",
+            }
+
+    monkeypatch.setattr(web_app, "load_problem_index", lambda: FakeIndex())
+
     response = client.post(
         "/api/ask",
         json={"question": "计算极限", "mode": "fast"},
@@ -513,6 +524,9 @@ def test_fast_mode_still_returns_related_problems(monkeypatch, tmp_path):
     assert len(related) == 1
     assert related[0]["source"] == "第1届 非数学类 初赛 第1题"
     assert related[0]["knowledge_points"] == ["极限"]
+    # 卡片里的“答案”按钮依赖这两个字段，且公式要能直接交给 KaTeX
+    assert related[0]["answer"] == r"$\frac{1}{2}$"
+    assert r"$\frac{1}{2}$" in related[0]["solution"]
 
 
 def test_ask_rejects_blank_question():

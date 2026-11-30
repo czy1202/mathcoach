@@ -731,6 +731,67 @@ textarea {
   font-size: 0.68rem;
 }
 
+.related-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.related-answer-toggle {
+  padding: 3px 12px;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--accent-deep);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.related-answer-toggle:hover:not(:disabled) {
+  border-color: #a5b4fc;
+  background: var(--accent-soft);
+}
+
+.related-answer-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.related-answer {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fff;
+  border: 1px solid #e2e8f5;
+}
+
+.related-answer-label {
+  margin: 0 0 4px;
+  color: var(--accent-deep);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.related-answer-label:not(:first-child) {
+  margin-top: 10px;
+}
+
+.related-answer-value,
+.related-answer-solution {
+  color: #374151;
+  font-size: 0.8rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.related-answer-empty {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.76rem;
+}
+
 /* ---------- 元信息与轨迹 ---------- */
 
 .meta {
