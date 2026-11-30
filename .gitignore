@@ -19,3 +19,6 @@ models/**/pytorch_model.bin
 build/
 dist/
 .venv-build/
+
+# 本地审计报告
+reports/

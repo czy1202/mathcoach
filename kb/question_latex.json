@@ -727,7 +727,7 @@
   },
   "cmc-07-prelim-x-01": {
     "hash": "095d02e5bc6087095aca29550c6a8728822bcda7",
-    "latex": "极限 $\\lim_{n\\to\\infty}n\\left(\\frac{\\sin\\frac{\\pi}{n}}{n^2+1}+\\frac{\\sin\\frac{2\\pi}{n}}{n^2+2}+\\cdots+\\frac{\\sin\\frac{\\pi}{n}}{n^2+n}\\right)=$ 。",
+    "latex": "极限 $\\lim_{n\\to\\infty}n\\left(\\frac{\\sin\\frac{\\pi}{n}}{n^2+1}+\\frac{\\sin\\frac{2\\pi}{n}}{n^2+2}+\\cdots+\\frac{\\sin\\pi}{n^2+n}\\right)=$ 。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:27:37+00:00"
   },
@@ -835,7 +835,7 @@
   },
   "cmc-08-prelim-x-02": {
     "hash": "4cb1d929276bce2aa2438feb45413e1c9b5a7e40",
-    "latex": "若 $f(1) = 0$，$f'(1)$ 存在，则极限 $\\lim_{x \\to 0} \\frac{f(\\sin^2 x + \\cos x)}{\\tan 3x \\, (e^{x^2} - 1) \\sin x} = $ 。",
+    "latex": "若 $f(1) = 0$，$f'(1)$ 存在，则极限 $\\lim_{x \\to 0} \\frac{f(\\sin^2 x + \\cos x)\\tan 3x}{(e^{x^2} - 1)\\sin x} = $ 。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:27:46+00:00"
   },
@@ -1063,7 +1063,7 @@
   },
   "cmc-10-prelim-x-03": {
     "hash": "fd2aac378c41eb7acc61bce352c4e14899610c9b",
-    "latex": "$\\int \\ln \\left( x + \\sqrt{1+x^2} \\right) \\left( 1 + x^2 \\right)^{\\frac{3}{2}} \\, dx =$ 。",
+    "latex": "$\\int \\frac{\\ln\\left(x+\\sqrt{1+x^2}\\right)}{(1+x^2)^{\\frac{3}{2}}}\\,dx =$ 。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:02+00:00"
   },
@@ -1093,7 +1093,7 @@
   },
   "cmc-10-prelim-x-10": {
     "hash": "8f7897be3630bcd860ca589a32f853e1e5d6e5f7",
-    "latex": "已知 $\\{a_k\\}$，$\\{b_k\\}$ 是正数数列，且 $b_{k+1}-b_k \\geqslant \\delta>0$，$k=1,2,\\ldots$，$\\delta$ 为常数，证明：若级数 $\\sum_{k=1}^{\\infty} a_k$ 收敛，则级数 $$\\sum_{k=1}^{\\infty} \\frac{k\\sqrt[k]{\\frac{a_1a_2\\cdots a_k}{b_1b_2\\cdots b_k}}}{b_{k+1}-b_k}$$ 收敛。",
+    "latex": "已知 $\\{a_k\\}$，$\\{b_k\\}$ 是正数数列，且 $b_{k+1}-b_k \\geqslant \\delta>0$，$k=1,2,\\ldots$，$\\delta$ 为常数，证明：若级数 $\\sum_{k=1}^{\\infty} a_k$ 收敛，则级数 $$\\sum_{k=1}^{\\infty} \\frac{k\\sqrt[k]{(a_1a_2\\cdots a_k)(b_1b_2\\cdots b_k)}}{b_{k+1}b_k}$$ 收敛。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:06+00:00"
   },
@@ -1273,7 +1273,7 @@
   },
   "cmc-12-prelim-x-03": {
     "hash": "dbcdd3405bb23c0026d6d90f53d55fb1c4631693",
-    "latex": "设 $y=f(x)$ 是由方程 $\\arctan xy=\\ln\\sqrt{x^2+y^2-1}-2\\ln2+\\frac{\\pi}{4}$ 确定的隐函数，且满足 $f(1)=1$，则曲线 $y=f(x)$ 在点 $(1,1)$ 处的切线方程为 \\underline{\\qquad\\qquad}。",
+    "latex": "设 $y=f(x)$ 是由方程 $\\arctan\\frac{x}{y}=\\ln\\sqrt{x^2+y^2}-\\frac{1}{2}\\ln2+\\frac{\\pi}{4}$ 确定的隐函数，且满足 $f(1)=1$，则曲线 $y=f(x)$ 在点 $(1,1)$ 处的切线方程为 \\underline{\\qquad\\qquad}。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:24+00:00"
   },
@@ -1405,7 +1405,7 @@
   },
   "cmc-13-prelim-x-03": {
     "hash": "5138b248f36747742e6bf57493ac2f6f3d4e8496",
-    "latex": "设函数 $f(x)$ 连续，且 $f(0)\\neq 0$，则 $$\\lim_{x\\to 0}\\frac{2\\int_0^x (x-t)f(t)\\,dt}{x\\int_0^x f(x-t)\\,dt}=\\quad。$$",
+    "latex": "设函数 $f(x)$ 连续，且 $f(0)\\neq 0$，则 $$\\lim_{x\\to 0}\\frac{2\\int_0^x (x-t)f(t)\\,dt}{x\\int_0^x f(t)\\,dt}=\\quad。$$",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:33+00:00"
   },
@@ -1675,7 +1675,7 @@
   },
   "cmc-14-prelim-s2-x-08": {
     "hash": "10f9e2650b234c41c85b8f32d8e20a0b82e1c56f",
-    "latex": "设函数 $f(x)$ 在区间 $[0,1]$ 上连续, 在 $(0,1)$ 内可导, 且 $f(0)=0$, $f(1)=2$。证明：存在两两互异的点 $\\xi_1,\\xi_2,\\xi_3 \\in (0,1)$, 使得 $$ \\frac{f'(\\xi_1)f'(\\xi_2)}{\\sqrt{1-\\xi_3}} \\ge 2 $$",
+    "latex": "设函数 $f(x)$ 在区间 $[0,1]$ 上连续, 在 $(0,1)$ 内可导, 且 $f(0)=0$, $f(1)=2$。证明：存在两两互异的点 $\\xi_1,\\xi_2,\\xi_3 \\in (0,1)$, 使得 $$ f'(\\xi_1)f'(\\xi_2)\\sqrt{1-\\xi_3} \\ge 2 $$",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:51+00:00"
   },
@@ -1687,13 +1687,13 @@
   },
   "cmc-14-prelim-s2-x-09": {
     "hash": "5c7926dc3a73ef1f84cb69f953f33545abe4165f",
-    "latex": "设 $f(x)$ 是 $[-1,1]$ 上的连续的偶函数, 计算曲线积分 $$ I = \\int_L \\frac{x^2+y^2}{2}\\sqrt{1-x^2}\\,dx + f(x)\\,dy $$ 其中曲线 $L$ 为正向圆周 $x^2+y^2=-2y$。",
+    "latex": "设 $f(x)$ 是 $[-1,1]$ 上的连续的偶函数, 计算曲线积分 $$ I = \\int_L \\frac{x^2+y^2}{2\\sqrt{1-x^2}}\\,dx + f(x)\\,dy $$ 其中曲线 $L$ 为正向圆周 $x^2+y^2=-2y$。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:51+00:00"
   },
   "cmc-14-prelim-s1-x-10": {
     "hash": "45c99eac08176e4f22d37b11ec4248f6d91ed8c2",
-    "latex": "证明方程 $x=\\tan\\sqrt{x}$ 有无穷多个正根, 且所有正根 $\\{r_n\\}$ 可以按递增顺序排列为 $0<r_1<r_2<\\cdots<r_n<\\cdots$, 并讨论级数 $$ \\sum_{n=1}^{\\infty} \\cot\\frac{\\sqrt{r_n}}{\\lambda} $$ 的敛散性, 其中 $\\lambda$ 是正常数。",
+    "latex": "证明方程 $x=\\tan\\sqrt{x}$ 有无穷多个正根, 且所有正根 $\\{r_n\\}$ 可以按递增顺序排列为 $0<r_1<r_2<\\cdots<r_n<\\cdots$, 并讨论级数 $$ \\sum_{n=1}^{\\infty} \\left(\\cot\\sqrt{r_n}\\right)^{\\lambda} $$ 的敛散性, 其中 $\\lambda$ 是正常数。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:51+00:00"
   },
@@ -1807,7 +1807,7 @@
   },
   "cmc-15-prelim-a-06": {
     "hash": "72d6eb7857a397e071033b9717ab1edf8bffa9a7",
-    "latex": "解方程 $(x^2+y^2+3)\\frac{dy}{dx}=2x(2y-x^2y)$ 。",
+    "latex": "解方程 $(x^2+y^2+3)\\frac{dy}{dx}=2x(2y-\\frac{x^2}{y})$ 。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:28:59+00:00"
   },
@@ -1975,7 +1975,7 @@
   },
   "cmc-16-prelim-a-04": {
     "hash": "e53990036d5717ec4f9a0441645f93d9688e993e",
-    "latex": "直线 $L: \\frac{x-1}{1} = \\frac{x-1}{1} = \\frac{y}{1} = \\frac{z-1}{-1}$ 在平面 $\\pi: x - y + 2z - 1 = 0$ 上的投影直线 $L_0$ 的单位方向向量为 。",
+    "latex": "直线 $L: \\frac{x-1}{1} = \\frac{y}{1} = \\frac{z-1}{-1}$ 在平面 $\\pi: x - y + 2z - 1 = 0$ 上的投影直线 $L_0$ 的单位方向向量为 。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:29:11+00:00"
   },
@@ -2065,7 +2065,7 @@
   },
   "cmc-02-prelim-x-07": {
     "hash": "72aa8f0925a314c2b062b37f4c629375c5ec9161",
-    "latex": "设函数 $y = f(x)$ 由参数方程 $\\begin{cases} x = 2t + t^2 \\\\ y = \\psi(t) \\end{cases}$, $t > -1$ 所确定, 且 $\\frac{d^2 y}{dx^2} = \\frac{3}{4}(1 + t)$, 其中 $\\psi(t)$ 具有二阶导数, 曲线 $y = \\psi(t)$ 与 $y = \\int_1^{t^2} e^{-u^2}\\,du + \\frac{3}{2e}$ 在 $t = 1$ 处相切, 求函数 $\\psi(t)$ 。",
+    "latex": "设函数 $y = f(x)$ 由参数方程 $\\begin{cases} x = 2t + t^2 \\\\ y = \\psi(t) \\end{cases}$, $t > -1$ 所确定, 且 $\\frac{d^2 y}{dx^2} = \\frac{3}{4(1+t)}$, 其中 $\\psi(t)$ 具有二阶导数, 曲线 $y = \\psi(t)$ 与 $y = \\int_1^{t^2} e^{-u^2}\\,du + \\frac{3}{2e}$ 在 $t = 1$ 处相切, 求函数 $\\psi(t)$ 。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:31:17+00:00"
   },
@@ -2161,7 +2161,7 @@
   },
   "cmc-10-prelim-x-06": {
     "hash": "507f2faaa8a5a2e5e9a73278a75b511a888516a3",
-    "latex": "设 $f(x)$ 在区间 $[0,1]$ 上连续，且 $1\\leqslant f(x)\\leqslant 3$。证明：$$ 1\\leqslant \\frac{\\int_0^1 f(x)\\,dx}{\\int_0^1 \\frac{1}{f(x)}\\,dx}\\leqslant \\frac{4}{3}. $$",
+    "latex": "设 $f(x)$ 在区间 $[0,1]$ 上连续，且 $1\\leqslant f(x)\\leqslant 3$。证明：$$ 1\\leqslant \\int_0^1 f(x)\\,dx \\int_0^1 \\frac{1}{f(x)}\\,dx\\leqslant \\frac{4}{3}. $$",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:31:24+00:00"
   },
@@ -2233,7 +2233,7 @@
   },
   "cmc-14-prelim-s1-x-07": {
     "hash": "c9589f23893b7a062c65d099c93be946facfb908",
-    "latex": "设曲线: $x^3 + y^3 - 3\\sqrt{2}xy = 0$。\n（1）已知曲线 $C$ 存在斜渐近线, 求其斜渐近线的方程;\n（2）求由曲线 $C$ 所围成的平面图形的面积。",
+    "latex": "设曲线: $x^3 + y^3 - \\frac{3}{2}xy = 0$。\n（1）已知曲线 $C$ 存在斜渐近线, 求其斜渐近线的方程;\n（2）求由曲线 $C$ 所围成的平面图形的面积。",
     "model": "deepseek-chat",
     "generated_at": "2026-10-31T05:31:30+00:00"
   },
