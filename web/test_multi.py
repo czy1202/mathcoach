@@ -11,6 +11,42 @@ from llm import StubClient
 client = TestClient(web_app.app)
 
 
+def test_multi_stream_returns_related_problems(monkeypatch, tmp_path):
+    """多 Agent 模式下也要返回相关真题卡片。"""
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(web_app, "get_client", lambda: StubClient())
+    monkeypatch.setattr(web_app, "TRACE_DIR", tmp_path)
+    monkeypatch.setattr(web_app, "index_available", lambda: True)
+    payload = json.dumps([
+        {
+            "id": "cmc-01-prelim-x-01",
+            "source": "第1届 非数学类 初赛 第1题",
+            "question": "一道相似的题",
+            "knowledge_points": ["极限"],
+            "score": 0.8,
+        }
+    ], ensure_ascii=False)
+    monkeypatch.setattr(
+        web_app, "search_past_problems", lambda query, k=3: payload
+    )
+
+    with client.stream(
+        "POST",
+        "/api/ask-multi",
+        json={"question": "计算极限"},
+    ) as response:
+        assert response.status_code == 200
+        text = "".join(response.iter_text())
+
+    events = [
+        json.loads(line[5:].strip())
+        for line in text.splitlines()
+        if line.startswith("data:")
+    ]
+    final = next(event for event in events if event.get("type") == "final")
+    assert final["related_problems"][0]["source"] == "第1届 非数学类 初赛 第1题"
+
+
 def test_multi_stream_with_stub(monkeypatch, tmp_path):
     """StubClient 也能跑完阶段流，并返回 final 事件。"""
     monkeypatch.setattr(config, "OPENAI_API_KEY", "sk-test")

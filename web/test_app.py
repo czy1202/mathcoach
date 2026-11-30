@@ -479,6 +479,42 @@ def test_ask_fast_mode_uses_fast_client_without_retrieval(monkeypatch, tmp_path)
     assert "verify_with_sympy" in fast_client.tool_names
 
 
+def test_fast_mode_still_returns_related_problems(monkeypatch, tmp_path):
+    """快速模式不给模型检索工具，但仍要展示相关真题卡片。"""
+
+    class FastClient:
+        def chat(self, messages, tools=None):
+            return LLMResponse(content="极限为 3。\n最终答案：3")
+
+    payload = json.dumps([
+        {
+            "id": "cmc-01-prelim-x-01",
+            "source": "第1届 非数学类 初赛 第1题",
+            "question": "一道相似的极限题",
+            "knowledge_points": ["极限"],
+            "score": 0.82,
+        }
+    ], ensure_ascii=False)
+
+    monkeypatch.setattr(web_app, "_fast_client", FastClient())
+    monkeypatch.setattr(web_app, "TRACE_DIR", tmp_path)
+    monkeypatch.setattr(web_app, "index_available", lambda: True)
+    monkeypatch.setattr(
+        web_app, "search_past_problems", lambda query, k=3: payload
+    )
+
+    response = client.post(
+        "/api/ask",
+        json={"question": "计算极限", "mode": "fast"},
+    )
+
+    assert response.status_code == 200
+    related = response.json()["related_problems"]
+    assert len(related) == 1
+    assert related[0]["source"] == "第1届 非数学类 初赛 第1题"
+    assert related[0]["knowledge_points"] == ["极限"]
+
+
 def test_ask_rejects_blank_question():
     """只有空白的题目应被拒绝。"""
     response = client.post("/api/ask", json={"question": "   "})

@@ -1312,9 +1312,11 @@ def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
             path=trace_path,
         )
 
-        # 快速模式不检索；题库没构建时也不开检索工具，避免无意义的工具错误
+        # 快速模式不把检索工具交给模型（省一轮调用），但“相关真题”
+        # 是产品功能，仍然在求解后直接检索一次，不能跟着模式一起消失。
         fast = req.mode == "fast"
         retrieval = index_available() and not fast
+        related_enabled = index_available() and not follow_up
         agent_client = get_fast_client() if fast else get_client()
         agent = Agent(
             client=agent_client,
@@ -1408,7 +1410,7 @@ def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
             related_problems=[] if paper else collect_related(
                 tracer.events,
                 question,
-                enabled=retrieval,
+                enabled=related_enabled,
                 follow_up=follow_up,
             ),
             paper=paper,
@@ -1522,6 +1524,13 @@ def ask_multi(req: MultiAskRequest):
                 "turn_id": turn_id,
                 "turn": turn,
                 "follow_up": follow_up,
+                # 多 Agent 也提供“相关真题”，即使 Solver 没有主动调用检索工具
+                "related_problems": collect_related(
+                    tracer.events,
+                    question,
+                    enabled=index_available() and not follow_up,
+                    follow_up=follow_up,
+                ),
             })
             events.put(final_event)
             tracer.finish(
