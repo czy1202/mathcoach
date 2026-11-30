@@ -6,8 +6,15 @@
 
 import pytest
 
+import config
 import web.app as web_app
 from web.sessions import SessionStore
+
+
+@pytest.fixture(autouse=True)
+def dummy_api_key(monkeypatch):
+    """测试不依赖本地 .env；需要断言“未配置 Key”的用例会自己改回空值。"""
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "sk-test-dummy")
 
 
 @pytest.fixture(autouse=True)

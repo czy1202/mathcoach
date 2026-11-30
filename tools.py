@@ -424,7 +424,7 @@ _INDEX_CACHE_ANSWERS_MTIME: float | None = None
 
 def index_path() -> Path:
     """题库 JSONL 的位置，可用 CMC_INDEX_PATH 覆盖（测试和换数据时用）。"""
-    return Path(os.environ.get("CMC_INDEX_PATH", "data/processed/problems.jsonl"))
+    return Path(os.environ.get("CMC_INDEX_PATH", "kb/problems.jsonl"))
 
 
 def answers_path() -> Path:
@@ -432,7 +432,7 @@ def answers_path() -> Path:
 
     答案与题库分开存放：文件不存在时索引照常工作，只是试卷页显示"暂无"。
     """
-    return Path(os.environ.get("CMC_ANSWERS_PATH", "data/processed/answers.jsonl"))
+    return Path(os.environ.get("CMC_ANSWERS_PATH", "kb/answers.jsonl"))
 
 
 def index_available() -> bool:
@@ -482,7 +482,7 @@ _VECTOR_CACHE_INDEX_PATH: Path | None = None
 def embeddings_path() -> Path:
     """向量缓存位置，可用 CMC_EMBEDDINGS_PATH 覆盖。"""
     return Path(
-        os.environ.get("CMC_EMBEDDINGS_PATH", "data/processed/embeddings.npz")
+        os.environ.get("CMC_EMBEDDINGS_PATH", "kb/embeddings.npz")
     )
 
 
@@ -774,7 +774,7 @@ def _display_question(problem: dict) -> str:
 
         path = Path(
             os.environ.get(
-                "CMC_LATEX_PATH", "data/processed/question_latex.json"
+                "CMC_LATEX_PATH", "kb/question_latex.json"
             )
         )
         if not path.exists():

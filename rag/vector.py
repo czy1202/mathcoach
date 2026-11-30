@@ -30,7 +30,7 @@ from rag.index import ProblemIndex
 
 
 DEFAULT_MODEL = "BAAI/bge-small-zh-v1.5"
-DEFAULT_EMBEDDINGS = Path("data/processed/embeddings.npz")
+DEFAULT_EMBEDDINGS = Path("kb/embeddings.npz")
 # 官方建议短查询加指令，但在本项目 47 条查询上不加指令的 Recall@1 更高；
 # 需要复现官方设置时，把 CMC_QUERY_PREFIX 设为这句中文指令即可。
 DEFAULT_QUERY_PREFIX = ""

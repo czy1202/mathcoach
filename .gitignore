@@ -22,3 +22,6 @@ dist/
 
 # 本地审计报告
 reports/
+
+# 本地开发笔记
+CLAUDE.md

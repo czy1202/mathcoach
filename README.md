@@ -47,7 +47,7 @@
 
   ```bash
   git lfs install
-  git clone <仓库地址>
+  git clone https://github.com/czy1202/mathcoach.git
   cd mathcoach
   ```
 
@@ -68,7 +68,7 @@
 
 ```bash
 git lfs install
-git clone <仓库地址>
+git clone https://github.com/czy1202/mathcoach.git
 cd mathcoach
 chmod +x start.sh
 ./start.sh
@@ -130,7 +130,7 @@ python -m eval.ablation --real --kinds 填空 --limit 6   # 小样本消融
 python -m eval.trace_report traces/eval-xxxx.jsonl   # 查看耗时 / token / 工具调用
 python -m eval.ocr_eval --sections fill,choice,solve   # OCR 评测：真题裁成单题
 python -m eval.ocr_eval --degrade phone               # 同一批题模拟手机拍照退化
-pytest                              # 472 个测试
+pytest                              # 479 个测试
 ```
 
 如果要重建知识库（仓库不包含 PDF）：
@@ -494,9 +494,11 @@ CMC_QUERY_PREFIX=
 - 答案文本来自本地 GLM-OCR 对扫描件的逐页识别，再用“规则切题 + 模型摘录
   最终答案”整理；OCR 对细小根号、上下标仍可能出错，抽查时以原 PDF 为准。
   `data/private/` 里的 OCR 中间产物和原始 PDF 仍不进入 Git。
-- 32 份初赛/决赛 PDF 和生成的 `problems.jsonl` / 向量缓存不进入 Git 历史，
-  由 Release 数据包分发；仓库本身只保留代码、安装/构建脚本和第 17 届的
-  整理稿 `rag/seventeenth.py`。
+- 32 份初赛/决赛 PDF、OCR 中间产物和原始扫描件不进入 Git；仓库自带的是
+  构建后的 `kb/`，另保留第 17 届整理稿 `rag/seventeenth.py` 和构建脚本。
+- 2026-11-30 用 OCR 答案册对初赛题干做过一次结构比对，修正了 14 道
+  “分母变乘法 / 乘积变除法”的展示错误；审计脚本在 `scripts/audit_stems.py`
+  和 `scripts/check_display_latex.js`，新增题目后可以重跑。
 - 2024/2025 两套近年卷只保留在评测目录，用于 34 题官方真题评测，不进入应用题库。
 - 2024/2025 两份试卷使用 Symbol 字体，抽出的公式会散架（如 `ZZ` 代表二重积分号），
   题干适合检索但可读性一般；展示时读取 `question_latex.json` 的重建结果。

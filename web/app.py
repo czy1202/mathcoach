@@ -225,7 +225,7 @@ _latex_lock = threading.Lock()
 def latex_cache_path() -> Path:
     """展示用 LaTeX 缓存的位置，可用 CMC_LATEX_PATH 覆盖（测试用）。"""
     return Path(
-        os.environ.get("CMC_LATEX_PATH", "data/processed/question_latex.json")
+        os.environ.get("CMC_LATEX_PATH", "kb/question_latex.json")
     )
 
 
