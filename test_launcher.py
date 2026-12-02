@@ -6,21 +6,12 @@ import socket
 import launcher
 
 
-def test_save_key_replaces_existing_line(tmp_path, monkeypatch):
-    env_path = tmp_path / ".env"
-    env_path.write_text(
-        "OPENAI_MODEL=deepseek-flash\nOPENAI_API_KEY=old\n",
-        encoding="utf-8",
-    )
+def test_entry_path_uses_setup_without_key(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert launcher._entry_path() == "/setup"
 
-    launcher._save_key(env_path, "sk-new")
-
-    text = env_path.read_text(encoding="utf-8")
-    assert text.count("OPENAI_API_KEY=") == 1
-    assert "OPENAI_API_KEY=sk-new" in text
-    assert "OPENAI_MODEL=deepseek-flash" in text
-    assert os.environ["OPENAI_API_KEY"] == "sk-new"
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    assert launcher._entry_path() == "/"
 
 
 def test_pick_port_skips_occupied_port():

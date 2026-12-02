@@ -54,6 +54,11 @@ TRACE_DIR = BASE_DIR.parent / "traces"
 MAX_QUESTION_CHARS = 5000
 MAX_CONCURRENT = 2          # 本地演示，同时最多跑两道题，避免并发烧额度
 
+# 桌面版首次启动：由 launcher 生成一次性令牌，设置页用它提交 Key / 退出服务。
+SETUP_TOKEN = os.getenv("MATHCOACH_SETUP_TOKEN", "").strip()
+DESKTOP_MODE = os.getenv("MATHCOACH_DESKTOP", "").strip() in {"1", "true", "yes"}
+ENV_PATH = Path(os.getenv("MATHCOACH_ENV_PATH", ".env"))
+
 # OCR 二次校对：只修题干，不解题。输出长度仍以题目上限封顶。
 _OCR_FIX_SYSTEM_PROMPT = """\
 你是数学题目 OCR 校对助手。用户会给你一段从图片识别出的题目 Markdown，\
@@ -215,6 +220,63 @@ def get_fast_client():
             if _fast_client is None:
                 _fast_client = OpenAIClient(reasoning_effort="none")
     return _fast_client
+
+
+def reset_clients() -> None:
+    """设置页保存新 Key 后丢弃旧客户端，下一次请求用新配置重建。"""
+    global _client, _fast_client
+    with _client_lock:
+        _client = None
+    with _fast_client_lock:
+        _fast_client = None
+
+
+DEFAULT_ENV_VALUES = {
+    "OPENAI_BASE_URL": "https://api.deepseek.com",
+    "OPENAI_MODEL": "deepseek-flash",
+    "OPENAI_VISION_MODEL": "deepseek-flash",
+    "OCR_PROVIDER": "deepseek",
+}
+
+
+def write_api_key(api_key: str) -> None:
+    """把 Key 写入 .env，并补齐桌面版需要的默认项。
+
+    只替换 OPENAI_API_KEY，其余注释和其他配置原样保留；写入用临时文件
+    再替换，避免中途失败留下半个文件。
+    """
+    path = ENV_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = []
+    if path.exists():
+        lines = path.read_text(encoding="utf-8").splitlines()
+
+    replaced = {"OPENAI_API_KEY": api_key}
+    out: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if "=" in stripped and not stripped.startswith("#"):
+            key = stripped.split("=", 1)[0].strip()
+            if key in replaced:
+                out.append(f"{key}={replaced.pop(key)}")
+                continue
+        out.append(line)
+
+    for key, value in replaced.items():
+        out.append(f"{key}={value}")
+
+    existing_keys = {
+        line.split("=", 1)[0].strip()
+        for line in out
+        if "=" in line and not line.strip().startswith("#")
+    }
+    for key, value in DEFAULT_ENV_VALUES.items():
+        if key not in existing_keys:
+            out.append(f"{key}={value}")
+
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    temp.replace(path)
 
 
 _latex_store = None
@@ -952,6 +1014,79 @@ def collect_tools(events: list[dict], max_result: int = 500) -> list[dict]:
 def index() -> FileResponse:
     """返回单页应用。"""
     return FileResponse(STATIC_DIR / "index.html")
+
+
+class SetupStatus(BaseModel):
+    key_set: bool
+    model: str = ""
+    base_url_set: bool = False
+    token_required: bool = False
+    desktop: bool = False
+
+
+class SetupKeyRequest(BaseModel):
+    api_key: str = Field(min_length=8, max_length=200)
+    token: str = ""
+
+
+class ShutdownRequest(BaseModel):
+    token: str = ""
+
+
+def _require_setup_token(token: str) -> None:
+    if SETUP_TOKEN and token != SETUP_TOKEN:
+        raise HTTPException(
+            status_code=403,
+            detail="设置令牌无效，请关闭后重新打开 mathcoach。",
+        )
+
+
+@app.get("/setup", include_in_schema=False)
+def setup_page() -> FileResponse:
+    """首次启动的 API Key 设置页。"""
+    return FileResponse(STATIC_DIR / "setup.html")
+
+
+@app.get("/api/setup/status", response_model=SetupStatus)
+def setup_status() -> SetupStatus:
+    return SetupStatus(
+        key_set=bool(config.OPENAI_API_KEY.strip()),
+        model=config.OPENAI_MODEL,
+        base_url_set=bool(config.OPENAI_BASE_URL.strip()),
+        token_required=bool(SETUP_TOKEN),
+        desktop=DESKTOP_MODE,
+    )
+
+
+@app.post("/api/setup/key", response_model=SetupStatus)
+def setup_key(payload: SetupKeyRequest) -> SetupStatus:
+    """保存用户填写的 API Key，并立即重建模型客户端。"""
+    _require_setup_token(payload.token)
+    api_key = payload.api_key.strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="API Key 不能为空。")
+
+    write_api_key(api_key)
+    config.OPENAI_API_KEY = api_key
+    for key, value in DEFAULT_ENV_VALUES.items():
+        if not getattr(config, key, ""):
+            setattr(config, key, value)
+    reset_clients()
+    return setup_status()
+
+
+@app.post("/api/shutdown")
+def shutdown(payload: ShutdownRequest) -> dict:
+    """桌面版“退出”按钮：结束本地服务进程。"""
+    if not SETUP_TOKEN or payload.token != SETUP_TOKEN:
+        raise HTTPException(status_code=403, detail="没有权限停止服务。")
+
+    def _exit_later() -> None:
+        time.sleep(0.3)
+        os._exit(0)
+
+    threading.Thread(target=_exit_later, daemon=True).start()
+    return {"ok": True}
 
 
 @app.get("/api/health")

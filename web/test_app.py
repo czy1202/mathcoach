@@ -557,6 +557,52 @@ def test_problem_answer_endpoint(monkeypatch):
     assert missing.status_code == 404
 
 
+def test_setup_page_and_key_save(tmp_path, monkeypatch):
+    """首次启动的设置页：能保存 Key、保留其他配置、拒绝错误令牌。"""
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "OPENAI_MODEL=deepseek-flash\nOPENAI_API_KEY=old\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(web_app, "ENV_PATH", env_file)
+    monkeypatch.setattr(web_app, "SETUP_TOKEN", "tok")
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "")
+
+    page = client.get("/setup")
+    assert page.status_code == 200
+    assert "API Key" in page.text
+
+    status = client.get("/api/setup/status").json()
+    assert status["key_set"] is False
+    assert status["token_required"] is True
+
+    bad = client.post(
+        "/api/setup/key",
+        json={"api_key": "sk-new-123456", "token": "wrong"},
+    )
+    assert bad.status_code == 403
+
+    saved = client.post(
+        "/api/setup/key",
+        json={"api_key": "sk-new-123456", "token": "tok"},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["key_set"] is True
+    assert config.OPENAI_API_KEY == "sk-new-123456"
+
+    text = env_file.read_text(encoding="utf-8")
+    assert text.count("OPENAI_API_KEY=") == 1
+    assert "OPENAI_API_KEY=sk-new-123456" in text
+    assert "OPENAI_MODEL=deepseek-flash" in text
+    # 桌面版依赖的默认项会自动补齐
+    assert "OPENAI_VISION_MODEL=deepseek-flash" in text
+
+
+def test_shutdown_requires_token():
+    response = client.post("/api/shutdown", json={"token": "wrong"})
+    assert response.status_code == 403
+
+
 def test_ask_rejects_blank_question():
     """只有空白的题目应被拒绝。"""
     response = client.post("/api/ask", json={"question": "   "})

@@ -95,11 +95,14 @@ python -m web.app
 从 GitHub **Releases** 下载 `mathcoach-win64.zip`，解压后：
 
 1. 双击 `mathcoach.exe`
-2. 按提示粘贴自己的 DeepSeek API Key（输入不显示，仅保存在本机 `.env`）
-3. 服务启动后会自动打开 `http://127.0.0.1:8000`
+2. 浏览器自动打开设置页，在页面里粘贴自己的 DeepSeek API Key
+3. 保存后进入主界面；Key 只写入本机 `.env`，不会上传
 
-关闭窗口即停止服务。首次运行时 Windows SmartScreen 可能拦截，点
-“更多信息 → 仍要运行”即可。
+打包版启动成功后会隐藏黑色控制台窗口，不需要在命令行里输入任何内容。
+需要停止时点页面右上角的「退出」；直接关闭浏览器标签不会结束后台服务。
+
+首次运行时 Windows SmartScreen 可能拦截，点“更多信息 → 仍要运行”即可。
+如果设置页打不开，检查是否被其他程序占用了 8000–8009 端口。
 
 桌面版是轻量包：内置知识库，但不打包 BGE/torch，检索固定使用 BM25
 （Recall@1 约 74.5%，混合检索为 83.0%）。需要完整混合检索时，用源码方式运行。
@@ -130,7 +133,7 @@ python -m eval.ablation --real --kinds 填空 --limit 6   # 小样本消融
 python -m eval.trace_report traces/eval-xxxx.jsonl   # 查看耗时 / token / 工具调用
 python -m eval.ocr_eval --sections fill,choice,solve   # OCR 评测：真题裁成单题
 python -m eval.ocr_eval --degrade phone               # 同一批题模拟手机拍照退化
-pytest                              # 479 个测试
+pytest                              # 481 个测试
 ```
 
 如果要重建知识库（仓库不包含 PDF）：

@@ -2,6 +2,22 @@
 (() => {
   "use strict";
 
+  // 桌面版由 launcher 带一次性 token 打开；设置页和“退出”按钮用它。
+  const setupParams = new URLSearchParams(window.location.search);
+  const urlToken = setupParams.get("token") || "";
+  if (urlToken) {
+    sessionStorage.setItem("mc_token", urlToken);
+    setupParams.delete("token");
+    const rest = setupParams.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (rest ? `?${rest}` : ""),
+    );
+  }
+  const setupToken = sessionStorage.getItem("mc_token") || "";
+  const quitBtn = document.getElementById("quit-btn");
+
   const chat = document.getElementById("chat");
   const welcome = document.getElementById("welcome");
   const form = document.getElementById("form");
@@ -3123,13 +3139,10 @@
       if (!response.ok) throw new Error("health check failed");
       const data = await response.json();
       if (!data.key_set) {
-        status.className = "status bad";
-        statusText.textContent = "未配置 API Key";
-        ocrAvailable = false;
-        if (ocrBtn) {
-          ocrBtn.disabled = true;
-          ocrBtn.title = "图片识题不可用：请先在 .env 中配置 OPENAI_API_KEY";
-        }
+        const suffix = setupToken
+          ? `?token=${encodeURIComponent(setupToken)}`
+          : "";
+        window.location.replace(`/setup${suffix}`);
         return;
       }
       status.className = "status ok";
@@ -3156,6 +3169,29 @@
       status.className = "status bad";
       statusText.textContent = "本地服务未连接";
     }
+  }
+
+  if (quitBtn && setupToken) {
+    quitBtn.hidden = false;
+    quitBtn.addEventListener("click", async () => {
+      if (!window.confirm("确定退出 mathcoach 吗？退出后需要重新双击 exe。")) {
+        return;
+      }
+      try {
+        await fetch("/api/shutdown", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: setupToken }),
+        });
+        document.body.innerHTML =
+          '<div style="min-height:100vh;display:flex;align-items:center;' +
+          'justify-content:center;font-family:sans-serif;color:#374151;">' +
+          "mathcoach 已停止，可以关闭这个页面。</div>";
+      } catch (_) {
+        status.className = "status bad";
+        statusText.textContent = "退出失败";
+      }
+    });
   }
 
   loadHealth();
