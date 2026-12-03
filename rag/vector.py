@@ -25,7 +25,7 @@ from typing import Callable, Iterable, Sequence
 
 import numpy as np
 
-import config  # 触发 .env 加载，保证 CMC_* 路径在直接使用 rag 时也生效
+import config  # noqa: F401  触发 .env 加载，保证 CMC_* 路径在直接使用 rag 时也生效
 from rag.index import ProblemIndex
 
 
@@ -407,5 +407,4 @@ def build_vector_index(
     return path
 
 
-def vector_cache_available(path: str | Path | None = None) -> bool:
-    return (Path(path) if path is not None else embeddings_path()).exists()
+

@@ -27,7 +27,7 @@ from rag.index import ProblemIndex
 
 
 DEFAULT_QUERIES = Path("rag/eval_queries.jsonl")
-DEFAULT_INDEX = Path("data/processed/problems.jsonl")
+DEFAULT_INDEX = Path("kb/problems.jsonl")
 
 # (显示名, tag_weight)。第一行是不加权的 BM25 基线。
 DEFAULT_SCHEMES = [

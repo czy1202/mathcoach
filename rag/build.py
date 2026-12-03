@@ -64,8 +64,8 @@ def _report(raw_count: int, problems: list[dict], out_path: str | Path) -> None:
 
     print(f"抽取题目：{raw_count} 道")
     print(f"去重后：  {len(problems)} 道 -> {out_path}")
-    print(f"阶段：    " + " / ".join(f"{k} {v}" for k, v in stages.items()))
-    print(f"类别：    " + " / ".join(f"{k} {v}" for k, v in categories.items()))
+    print("阶段：    " + " / ".join(f"{k} {v}" for k, v in stages.items()))
+    print("类别：    " + " / ".join(f"{k} {v}" for k, v in categories.items()))
     print(f"知识点：  有标签 {tagged} 道（{tagged / max(len(problems), 1):.0%}）")
     print("Top 标签：" + "、".join(f"{k}({v})" for k, v in tag_counter.most_common(8)))
 

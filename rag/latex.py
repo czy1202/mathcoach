@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
-DEFAULT_INDEX = Path("data/processed/problems.jsonl")
+DEFAULT_INDEX = Path("kb/problems.jsonl")
 DEFAULT_CACHE = Path("data/processed/question_latex.json")
 DEFAULT_BATCH_SIZE = 8
 MAX_RETRIES = 2

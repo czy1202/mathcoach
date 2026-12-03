@@ -16,7 +16,6 @@ from typing import Callable
 
 from agent import CANCELLED_MESSAGE, RETRIEVAL_PROMPT, SYSTEM_PROMPT, Agent
 from contracts import (
-    DEFAULT_ALLOWED_TOOLS,
     Budget,
     Draft,
     Plan,

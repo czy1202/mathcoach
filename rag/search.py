@@ -15,20 +15,7 @@ from pathlib import Path
 from rag.index import ProblemIndex
 
 
-DEFAULT_INDEX = Path("data/processed/problems.jsonl")
-
-
-def search_problems(
-    query: str,
-    *,
-    k: int = 5,
-    index_path: str | Path = DEFAULT_INDEX,
-    stage: str | None = None,
-    category: str | None = None,
-) -> list[dict]:
-    """供工具层调用的简洁接口，返回可直接 JSON 序列化的结果。"""
-    index = ProblemIndex.load(index_path)
-    return [hit.to_dict() for hit in index.search(query, k=k, stage=stage, category=category)]
+DEFAULT_INDEX = Path("kb/problems.jsonl")
 
 
 def _print_hits(hits: list) -> None:

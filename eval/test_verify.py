@@ -1,7 +1,5 @@
 """eval/verify.py 的自动化测试。"""
 
-from dataclasses import dataclass
-
 from eval.run_eval import run_case
 from eval.verify import (
     Review,
