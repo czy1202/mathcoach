@@ -1,0 +1,25 @@
+{
+  "name": "mathcoach · CMC 数学竞赛解题 Agent",
+  "short_name": "mathcoach",
+  "description": "面向 CMC 数学竞赛的解题 Agent：分步讲解、sympy 验证、真题检索。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f8ff",
+  "theme_color": "#2563eb",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

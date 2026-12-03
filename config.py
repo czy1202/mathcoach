@@ -101,3 +101,23 @@ except ValueError:
     RUN_PYTHON_MAX_OUTPUT = 4000
 if RUN_PYTHON_MAX_OUTPUT <= 0:
     RUN_PYTHON_MAX_OUTPUT = 4000
+
+# ---------- 反馈与成本估算 ----------
+
+# 用户反馈默认通过邮件/Webhook 送达维护者；留空则只在本地记录。
+FEEDBACK_EMAIL: str = os.getenv("FEEDBACK_EMAIL", "").strip()
+FEEDBACK_WEBHOOK_URL: str = os.getenv("FEEDBACK_WEBHOOK_URL", "").strip()
+FEEDBACK_ISSUE_URL: str = os.getenv("FEEDBACK_ISSUE_URL", "").strip()
+
+# 每百万 token 的价格（人民币）。为 0 时前端不显示费用估算。
+def _price(name: str) -> float:
+    raw = os.getenv(name, "").strip()
+    try:
+        value = float(raw) if raw else 0.0
+    except ValueError:
+        value = 0.0
+    return value if value >= 0 else 0.0
+
+
+OPENAI_PRICE_INPUT: float = _price("OPENAI_PRICE_INPUT")
+OPENAI_PRICE_OUTPUT: float = _price("OPENAI_PRICE_OUTPUT")

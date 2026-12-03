@@ -7,7 +7,15 @@
   <title>mathcoach · 数学竞赛解题助手</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="/static/styles.css?v=20261202-1">
+  <script>
+    try {
+      var theme = localStorage.getItem("mc_theme");
+      if (theme === "dark") document.documentElement.dataset.theme = "dark";
+    } catch (e) {}
+  </script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="stylesheet" href="/static/styles.css?v=20261203-2">
 </head>
 <body>
   <div class="page">
@@ -21,6 +29,8 @@
       </div>
       <div class="topbar-actions">
         <button id="quit-btn" type="button" class="ghost-btn" hidden>退出</button>
+        <button id="history-btn" type="button" class="ghost-btn">历史</button>
+        <button id="settings-btn" type="button" class="ghost-btn">设置</button>
         <button id="new-chat" type="button" class="ghost-btn">新对话</button>
         <div class="status" id="status">
           <span class="status-dot"></span>
@@ -69,7 +79,10 @@
           <button type="button" data-q="已知 a_{n+1}=2a_n+1，求通项公式">缺条件题：<span>递推数列</span></button>
           <button type="button" data-q="第七届全国大学生数学竞赛非数学类初赛压轴题">按届找题：<span>第七届初赛压轴题</span></button>
         </div>
-        <p class="welcome-note">支持上传或粘贴题目截图 · 回答由 AI 生成 · 关键计算已交给工具验证</p>
+        <p class="welcome-note">
+          支持上传或粘贴题目截图 · 回答由 AI 生成 · 关键计算已交给工具验证
+          <button type="button" class="link-btn" id="feedback-link">遇到问题？提交反馈</button>
+        </p>
       </section>
     </main>
 
@@ -263,9 +276,80 @@
     </div>
   </section>
 
+  <div class="drawer-backdrop" id="history-backdrop" hidden></div>
+  <aside class="drawer" id="history-drawer" hidden aria-label="历史会话">
+    <header class="drawer-head">
+      <h2>历史会话</h2>
+      <button type="button" class="icon-btn" id="history-close" aria-label="关闭">×</button>
+    </header>
+    <div class="drawer-body" id="history-list"></div>
+  </aside>
+
+  <div class="modal-backdrop" id="settings-backdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <header class="modal-head">
+        <h2 id="settings-title">设置</h2>
+        <button type="button" class="icon-btn" id="settings-close" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body">
+        <label class="field">API Key
+          <input id="settings-key" type="password" autocomplete="new-password"
+                 placeholder="留空则保持当前 Key" spellcheck="false">
+        </label>
+        <label class="field">模型
+          <input id="settings-model" type="text" spellcheck="false" placeholder="deepseek-flash">
+        </label>
+        <label class="field">Base URL
+          <input id="settings-base" type="text" spellcheck="false"
+                 placeholder="https://api.deepseek.com">
+        </label>
+        <label class="switch-field">
+          <input type="checkbox" id="settings-dark">
+          <span>深色模式</span>
+        </label>
+        <p class="modal-status" id="settings-status"></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="ghost-btn" id="settings-cancel">取消</button>
+        <button type="button" class="primary-btn" id="settings-save">保存</button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="feedback-backdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+      <header class="modal-head">
+        <h2 id="feedback-title">提交反馈</h2>
+        <button type="button" class="icon-btn" id="feedback-close" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body">
+        <label class="field">类型
+          <select id="feedback-category">
+            <option value="题目错误">题目错误</option>
+            <option value="功能建议">功能建议</option>
+            <option value="使用问题">使用问题</option>
+            <option value="其他">其他</option>
+          </select>
+        </label>
+        <label class="field">内容
+          <textarea id="feedback-content" rows="5"
+                    placeholder="遇到了什么问题？越具体越好，例如题号、页面、错误现象。"></textarea>
+        </label>
+        <label class="field">联系方式（可选）
+          <input id="feedback-contact" type="text" placeholder="邮箱 / 微信，方便回复">
+        </label>
+        <p class="modal-status" id="feedback-status"></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="ghost-btn" id="feedback-cancel">取消</button>
+        <button type="button" class="primary-btn" id="feedback-send">发送</button>
+      </footer>
+    </section>
+  </div>
+
   <script src="/static/vendor/katex/katex.min.js"></script>
   <script src="/static/vendor/marked/marked.umd.js"></script>
   <script src="/static/vendor/dompurify/purify.min.js"></script>
-  <script src="/static/app.js?v=20261202-1"></script>
+  <script src="/static/app.js?v=20261203-2"></script>
 </body>
 </html>

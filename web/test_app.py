@@ -598,6 +598,103 @@ def test_setup_page_and_key_save(tmp_path, monkeypatch):
     assert "OPENAI_VISION_MODEL=deepseek-flash" in text
 
 
+def test_settings_can_update_model_and_base_url(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENAI_API_KEY=old-key-123\n", encoding="utf-8")
+    monkeypatch.setattr(web_app, "ENV_PATH", env_file)
+    monkeypatch.setattr(web_app, "SETUP_TOKEN", "tok")
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "old-key-123")
+    monkeypatch.setattr(config, "OPENAI_MODEL", "")
+
+    response = client.post(
+        "/api/setup/key",
+        json={
+            "model": "deepseek-flash",
+            "base_url": "https://api.deepseek.com",
+            "token": "tok",
+        },
+    )
+
+    assert response.status_code == 200
+    assert config.OPENAI_MODEL == "deepseek-flash"
+    assert config.OPENAI_BASE_URL == "https://api.deepseek.com"
+    text = env_file.read_text(encoding="utf-8")
+    assert "OPENAI_MODEL=deepseek-flash" in text
+    assert "OPENAI_BASE_URL=https://api.deepseek.com" in text
+    assert "OPENAI_API_KEY=old-key-123" in text
+
+
+def test_feedback_is_recorded_locally(tmp_path, monkeypatch):
+    log = tmp_path / "feedback.jsonl"
+    monkeypatch.setattr(web_app, "FEEDBACK_LOG", log)
+    monkeypatch.setattr(config, "FEEDBACK_EMAIL", "dev@example.com")
+    monkeypatch.setattr(config, "FEEDBACK_WEBHOOK_URL", "")
+
+    response = client.post(
+        "/api/feedback",
+        json={
+            "category": "题目错误",
+            "content": "第 3 届第 2 题题干不对",
+            "contact": "user@example.com",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["delivered"] is False
+    assert data["email"] == "dev@example.com"
+    assert log.exists()
+    text = log.read_text(encoding="utf-8")
+    assert "题干不对" in text
+
+
+def test_feedback_webhook_success(tmp_path, monkeypatch):
+    log = tmp_path / "feedback.jsonl"
+    monkeypatch.setattr(web_app, "FEEDBACK_LOG", log)
+    monkeypatch.setattr(config, "FEEDBACK_WEBHOOK_URL", "https://open.feishu.cn/hook/x")
+
+    calls = []
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+    def fake_post(url, json=None, timeout=None):
+        calls.append((url, json))
+        return FakeResponse()
+
+    monkeypatch.setattr(web_app.httpx, "post", fake_post)
+
+    response = client.post(
+        "/api/feedback",
+        json={"category": "其他", "content": "测试反馈"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["delivered"] is True
+    assert calls and calls[0][1]["msg_type"] == "text"
+
+
+def test_sessions_list_returns_recent(tmp_path):
+    session = web_app.SESSIONS.get_or_create()
+    with session.lock:
+        web_app.SESSIONS.append_turn(session, "计算极限", "答案是 1")
+
+    response = client.get("/api/sessions")
+
+    assert response.status_code == 200
+    sessions = response.json()["sessions"]
+    assert sessions and sessions[0]["title"] == "计算极限"
+    assert sessions[0]["turns"] == 1
+
+
+def test_estimate_cost(monkeypatch):
+    monkeypatch.setattr(config, "OPENAI_PRICE_INPUT", 1.0)
+    monkeypatch.setattr(config, "OPENAI_PRICE_OUTPUT", 2.0)
+    assert web_app.estimate_cost(1_000_000, 1_000_000) == 3.0
+    assert web_app.estimate_cost(0, 0) == 0.0
+
+
 def test_shutdown_requires_token():
     response = client.post("/api/shutdown", json={"token": "wrong"})
     assert response.status_code == 403

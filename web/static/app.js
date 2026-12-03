@@ -75,6 +75,30 @@
   const formulaSave = document.getElementById("formula-save");
   const formulaCancel = document.getElementById("formula-cancel");
   const formulaClose = document.getElementById("formula-close");
+  const historyBtn = document.getElementById("history-btn");
+  const historyDrawer = document.getElementById("history-drawer");
+  const historyBackdrop = document.getElementById("history-backdrop");
+  const historyClose = document.getElementById("history-close");
+  const historyList = document.getElementById("history-list");
+  const settingsBtn = document.getElementById("settings-btn");
+  const settingsBackdrop = document.getElementById("settings-backdrop");
+  const settingsClose = document.getElementById("settings-close");
+  const settingsCancel = document.getElementById("settings-cancel");
+  const settingsSave = document.getElementById("settings-save");
+  const settingsKey = document.getElementById("settings-key");
+  const settingsModel = document.getElementById("settings-model");
+  const settingsBase = document.getElementById("settings-base");
+  const settingsDark = document.getElementById("settings-dark");
+  const settingsStatus = document.getElementById("settings-status");
+  const feedbackLink = document.getElementById("feedback-link");
+  const feedbackBackdrop = document.getElementById("feedback-backdrop");
+  const feedbackClose = document.getElementById("feedback-close");
+  const feedbackCancel = document.getElementById("feedback-cancel");
+  const feedbackSend = document.getElementById("feedback-send");
+  const feedbackCategory = document.getElementById("feedback-category");
+  const feedbackContent = document.getElementById("feedback-content");
+  const feedbackContact = document.getElementById("feedback-contact");
+  const feedbackStatus = document.getElementById("feedback-status");
 
   const DEFAULT_PLACEHOLDER = input.placeholder;
   const DRAFT_PLACEHOLDER = "可补充说明（可选），例如：只做第 (2) 问";
@@ -82,6 +106,7 @@
   // 整页图面积大、竖长；小根号/上标在整页里最容易认错，提示用户裁单题。
   const OCR_PAGE_AREA = 1500000;
   let busy = false;
+  let lastQuestionText = "";
   let ocrBusy = false;
   let ocrFixBusy = false;
   let ocrFixRequestId = 0;
@@ -1469,6 +1494,9 @@
         `工具 ${data.tool_calls || 0} 次`,
         `${Number(data.tokens || 0).toLocaleString()} tokens`,
       ];
+      if (Number(data.cost || 0) > 0) {
+        parts.push(`≈¥${Number(data.cost).toFixed(4)}`);
+      }
       if (Number(data.turn || 1) > 1) {
         parts.unshift(`第 ${data.turn} 轮`);
       }
@@ -1506,8 +1534,31 @@
     article.className = "message assistant";
     article.innerHTML = `
       <div class="avatar">∑</div>
-      <div class="bubble"><div class="error-box"></div></div>`;
+      <div class="bubble"><div class="error-box"></div><div class="error-actions"></div></div>`;
     article.querySelector(".error-box").textContent = message;
+
+    const actions = article.querySelector(".error-actions");
+    const text = String(message || "");
+    if (/API Key|鉴权|密钥|401|403|authentication|unauthorized|invalid.*key/i.test(text)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost-btn";
+      button.textContent = "去设置 API Key";
+      button.addEventListener("click", openSettings);
+      actions.appendChild(button);
+    } else if (/超时|timeout|429|限流|稍后再试|rate.?limit|overloaded|connection/i.test(text)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost-btn";
+      button.textContent = "重试";
+      button.addEventListener("click", () => {
+        if (!lastQuestionText || busy) return;
+        input.value = lastQuestionText;
+        resizeInput();
+        submitQuestion();
+      });
+      actions.appendChild(button);
+    }
     return article;
   }
 
@@ -2901,6 +2952,7 @@
       .filter(Boolean)
       .join("\n\n");
     if (!question || busy || ocrBusy || ocrFixBusy) return;
+    lastQuestionText = question;
 
     // 默认先给快速答案；证明题自动转多 Agent，其他题可手动升级详细过程。
     if (isProofQuestion(question)) {
@@ -3194,6 +3246,366 @@
     });
   }
 
+  // 首页两张模式卡片：鼠标移动时轻微 3D 倾斜 + 聚光灯跟随。
+  function enableModeCardTilt() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    modeCards.forEach((card) => {
+      card.addEventListener("pointermove", (event) => {
+        if (event.pointerType && event.pointerType !== "mouse") return;
+        const rect = card.getBoundingClientRect();
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        card.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+        card.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+        card.style.transform =
+          `perspective(900px) rotateX(${(-(py - 0.5) * 5).toFixed(2)}deg) ` +
+          `rotateY(${((px - 0.5) * 6).toFixed(2)}deg) translateY(-4px)`;
+      });
+      card.addEventListener("pointerleave", () => {
+        card.style.transform = "";
+        card.style.removeProperty("--mx");
+        card.style.removeProperty("--my");
+      });
+    });
+  }
+
+  // 点击涟漪：只做视觉反馈，不影响按钮原本的行为。
+  function enableRipple(elements) {
+    elements.forEach((element) => {
+      if (!element) return;
+      element.addEventListener("click", (event) => {
+        const rect = element.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height) * 2;
+        const dot = document.createElement("span");
+        dot.className = "ripple-dot";
+        dot.style.width = `${size}px`;
+        dot.style.height = `${size}px`;
+        dot.style.left = `${event.clientX - rect.left - size / 2}px`;
+        dot.style.top = `${event.clientY - rect.top - size / 2}px`;
+        element.appendChild(dot);
+        window.setTimeout(() => dot.remove(), 650);
+      });
+    });
+  }
+
+  // 磁吸：按钮向鼠标位置轻微偏移，离开后回弹。
+  function enableMagnetic(element, strength = 3) {
+    if (!element) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    element.addEventListener("pointermove", (event) => {
+      if (event.pointerType && event.pointerType !== "mouse") return;
+      const rect = element.getBoundingClientRect();
+      const dx = (event.clientX - rect.left) / rect.width - 0.5;
+      const dy = (event.clientY - rect.top) / rect.height - 0.5;
+      element.style.transform =
+        `translate(${(dx * strength).toFixed(2)}px, ${(dy * strength).toFixed(2)}px)`;
+    });
+    element.addEventListener("pointerleave", () => {
+      element.style.transform = "";
+    });
+  }
+
+  // ---------- 历史 / 设置 / 反馈 / 深色模式 ----------
+
+  const THEME_KEY = "mc_theme";
+
+  function applyTheme(theme) {
+    if (theme === "dark") {
+      document.documentElement.dataset.theme = "dark";
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    try {
+      window.localStorage.setItem(THEME_KEY, theme === "dark" ? "dark" : "light");
+    } catch (_) {
+      // ignore
+    }
+    if (settingsDark) settingsDark.checked = theme === "dark";
+  }
+
+  function initTheme() {
+    let saved = "";
+    try {
+      saved = window.localStorage.getItem(THEME_KEY) || "";
+    } catch (_) {
+      // ignore
+    }
+    if (saved === "dark") applyTheme("dark");
+  }
+
+  function openHistory() {
+    if (!historyDrawer || !historyBackdrop) return;
+    historyBackdrop.hidden = false;
+    historyDrawer.hidden = false;
+    loadHistory();
+  }
+
+  function closeHistory() {
+    if (historyBackdrop) historyBackdrop.hidden = true;
+    if (historyDrawer) historyDrawer.hidden = true;
+  }
+
+  function formatWhen(timestamp) {
+    if (!timestamp) return "";
+    try {
+      return new Date(timestamp * 1000).toLocaleString("zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function loadHistory() {
+    if (!historyList) return;
+    historyList.innerHTML = '<p class="history-empty">正在加载…</p>';
+    try {
+      const response = await fetch("/api/sessions?limit=50");
+      if (!response.ok) throw new Error("load failed");
+      const data = await response.json();
+      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      historyList.textContent = "";
+      if (!sessions.length) {
+        historyList.innerHTML = '<p class="history-empty">还没有历史会话</p>';
+        return;
+      }
+      sessions.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+
+        const main = document.createElement("div");
+        main.className = "history-main";
+        const title = document.createElement("p");
+        title.className = "history-title";
+        title.textContent = item.title || "未命名会话";
+        const meta = document.createElement("p");
+        meta.className = "history-meta";
+        meta.textContent = `${formatWhen(item.updated_at)} · ${item.turns || 0} 轮`;
+        main.append(title, meta);
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "history-delete";
+        del.textContent = "删除";
+        del.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          del.disabled = true;
+          try {
+            await fetch(`/api/session/${encodeURIComponent(item.id)}`, {
+              method: "DELETE",
+            });
+          } catch (_) {
+            // ignore
+          }
+          loadHistory();
+        });
+
+        row.append(main, del);
+        row.addEventListener("click", () => {
+          rememberSession(item.id);
+          window.location.reload();
+        });
+        historyList.appendChild(row);
+      });
+    } catch (_) {
+      historyList.innerHTML = '<p class="history-empty">历史加载失败，请稍后重试</p>';
+    }
+  }
+
+  function openSettings() {
+    if (!settingsBackdrop) return;
+    settingsBackdrop.hidden = false;
+    if (settingsStatus) {
+      settingsStatus.className = "modal-status";
+      settingsStatus.textContent = "";
+    }
+    if (settingsKey) settingsKey.value = "";
+    fetch("/api/setup/status")
+      .then((response) => response.json())
+      .then((data) => {
+        if (settingsModel) settingsModel.value = data.model || "";
+        if (settingsBase) settingsBase.value = "";
+      })
+      .catch(() => {});
+  }
+
+  function closeSettings() {
+    if (settingsBackdrop) settingsBackdrop.hidden = true;
+  }
+
+  async function saveSettings() {
+    if (!settingsSave) return;
+    const apiKey = settingsKey ? settingsKey.value.trim() : "";
+    const model = settingsModel ? settingsModel.value.trim() : "";
+    const baseUrl = settingsBase ? settingsBase.value.trim() : "";
+    settingsSave.disabled = true;
+    settingsSave.textContent = "保存中…";
+    if (settingsStatus) {
+      settingsStatus.className = "modal-status";
+      settingsStatus.textContent = "";
+    }
+    try {
+      const response = await fetch("/api/setup/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: apiKey,
+          model,
+          base_url: baseUrl,
+          token: setupToken,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "保存失败");
+      if (settingsStatus) {
+        settingsStatus.className = "modal-status ok";
+        settingsStatus.textContent = "设置已保存";
+      }
+      if (settingsKey) settingsKey.value = "";
+      loadHealth();
+      window.setTimeout(closeSettings, 600);
+    } catch (error) {
+      if (settingsStatus) {
+        settingsStatus.className = "modal-status error";
+        settingsStatus.textContent = error.message || "保存失败";
+      }
+    } finally {
+      settingsSave.disabled = false;
+      settingsSave.textContent = "保存";
+    }
+  }
+
+  function openFeedback() {
+    if (!feedbackBackdrop) return;
+    feedbackBackdrop.hidden = false;
+    if (feedbackStatus) {
+      feedbackStatus.className = "modal-status";
+      feedbackStatus.textContent = "";
+    }
+    if (feedbackContent) feedbackContent.focus();
+  }
+
+  function closeFeedback() {
+    if (feedbackBackdrop) feedbackBackdrop.hidden = true;
+  }
+
+  async function sendFeedback() {
+    if (!feedbackSend) return;
+    const content = feedbackContent ? feedbackContent.value.trim() : "";
+    if (content.length < 2) {
+      if (feedbackStatus) {
+        feedbackStatus.className = "modal-status error";
+        feedbackStatus.textContent = "请先填写反馈内容。";
+      }
+      return;
+    }
+    feedbackSend.disabled = true;
+    feedbackSend.textContent = "发送中…";
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: feedbackCategory ? feedbackCategory.value : "其他",
+          content,
+          contact: feedbackContact ? feedbackContact.value.trim() : "",
+          page: window.location.pathname,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "发送失败");
+      let text = data.message || "反馈已记录，谢谢！";
+      if (data.email) text += ` 也可以发邮件到 ${data.email}。`;
+      if (feedbackStatus) {
+        feedbackStatus.className = "modal-status ok";
+        feedbackStatus.textContent = text;
+        const category = feedbackCategory ? feedbackCategory.value : "其他";
+        const detail = [
+          content,
+          "",
+          "---",
+          `页面：${window.location.pathname}`,
+          feedbackContact && feedbackContact.value.trim()
+            ? `联系方式：${feedbackContact.value.trim()}` : "",
+        ].filter(Boolean).join("\n");
+        if (data.email && !data.delivered) {
+          const mail = document.createElement("a");
+          mail.href =
+            `mailto:${encodeURIComponent(data.email)}` +
+            `?subject=${encodeURIComponent("mathcoach 反馈：" + category)}` +
+            `&body=${encodeURIComponent(detail)}`;
+          mail.className = "feedback-mail";
+          mail.textContent = "打开邮件发送";
+          feedbackStatus.appendChild(document.createElement("br"));
+          feedbackStatus.appendChild(mail);
+        }
+        if (data.issue_url) {
+          const issue = document.createElement("a");
+          issue.href =
+            `${data.issue_url}?title=${encodeURIComponent("[反馈] " + category)}` +
+            `&body=${encodeURIComponent(detail)}`;
+          issue.target = "_blank";
+          issue.rel = "noreferrer";
+          issue.className = "feedback-mail";
+          issue.textContent = "在 GitHub 提交这条反馈";
+          feedbackStatus.appendChild(document.createElement("br"));
+          feedbackStatus.appendChild(issue);
+        }
+      }
+      if (feedbackContent) feedbackContent.value = "";
+    } catch (error) {
+      if (feedbackStatus) {
+        feedbackStatus.className = "modal-status error";
+        feedbackStatus.textContent = error.message || "发送失败，请稍后重试。";
+      }
+    } finally {
+      feedbackSend.disabled = false;
+      feedbackSend.textContent = "发送";
+    }
+  }
+
+  if (historyBtn) historyBtn.addEventListener("click", openHistory);
+  if (historyClose) historyClose.addEventListener("click", closeHistory);
+  if (historyBackdrop) historyBackdrop.addEventListener("click", closeHistory);
+
+  if (settingsBtn) settingsBtn.addEventListener("click", openSettings);
+  if (settingsClose) settingsClose.addEventListener("click", closeSettings);
+  if (settingsCancel) settingsCancel.addEventListener("click", closeSettings);
+  if (settingsBackdrop) {
+    settingsBackdrop.addEventListener("click", (event) => {
+      if (event.target === settingsBackdrop) closeSettings();
+    });
+  }
+  if (settingsSave) settingsSave.addEventListener("click", saveSettings);
+  if (settingsDark) {
+    settingsDark.addEventListener("change", () => {
+      applyTheme(settingsDark.checked ? "dark" : "light");
+    });
+  }
+
+  if (feedbackLink) feedbackLink.addEventListener("click", openFeedback);
+  if (feedbackClose) feedbackClose.addEventListener("click", closeFeedback);
+  if (feedbackCancel) feedbackCancel.addEventListener("click", closeFeedback);
+  if (feedbackBackdrop) {
+    feedbackBackdrop.addEventListener("click", (event) => {
+      if (event.target === feedbackBackdrop) closeFeedback();
+    });
+  }
+  if (feedbackSend) feedbackSend.addEventListener("click", sendFeedback);
+
+  initTheme();
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
+  enableModeCardTilt();
+  enableRipple([...modeCards, sendBtn]);
+  enableMagnetic(sendBtn, 3);
   loadHealth();
   restoreSession();
 })();

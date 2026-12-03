@@ -133,7 +133,7 @@ python -m eval.ablation --real --kinds 填空 --limit 6   # 小样本消融
 python -m eval.trace_report traces/eval-xxxx.jsonl   # 查看耗时 / token / 工具调用
 python -m eval.ocr_eval --sections fill,choice,solve   # OCR 评测：真题裁成单题
 python -m eval.ocr_eval --degrade phone               # 同一批题模拟手机拍照退化
-pytest                              # 481 个测试
+pytest                              # 486 个测试
 ```
 
 如果要重建知识库（仓库不包含 PDF）：
@@ -229,6 +229,16 @@ SIMPLETEX_TOKEN=用户自己的令牌
   侧栏使用单独会话，消息不会写进主对话，也不会改变主对话轮次；右上角
   「新对话」只清空当前步骤的追问记录并开启新一轮，步骤引用和主对话保持不变
 - 顶栏"新对话"会清空当前会话和页面消息，并回到解题模式
+- 顶栏「历史」打开会话抽屉：列出最近 50 个本地会话，可恢复或删除
+- 顶栏「设置」可以在页面里修改 API Key、模型和 Base URL，保存后热更新；
+  设置里还可以切换深色模式
+- 首页提供「提交反馈」：反馈先记录到本机 `data/feedback.jsonl`；页面同时给出
+  「在 GitHub 提交」（预填标题和正文）与可选的邮件入口。配置
+  `FEEDBACK_WEBHOOK_URL`（飞书/钉钉/通用 JSON）后会即时推送给维护者
+- 回答 meta 会显示耗时、模型调用、工具调用、token 数和估算费用
+  （`OPENAI_PRICE_INPUT` / `OPENAI_PRICE_OUTPUT`，留空则不显示）
+- 支持 PWA：`manifest.webmanifest` + Service Worker 缓存静态壳，可添加到桌面；
+  API 请求不缓存，离线时只保留界面
 - 回答下方展示“相关真题”卡片（出处 + 题干 + 知识点），题库缺失时自动隐藏；
   题干使用 `display_question` 的 LaTeX 重建结果，和助手回答走同一套 KaTeX 管线
 - 官方答案/参考解答在返回前会补齐公式定界符：OCR 产生的裸 LaTeX
@@ -772,6 +782,18 @@ mathcoach/
 ├── test_tools.py
 └── traces/             # 评测与问答轨迹（已 gitignore）
 ```
+
+## 前端配置
+
+- `FEEDBACK_ISSUE_URL`：反馈弹窗里「在 GitHub 提交」的地址，默认指向本仓库
+  的 `issues/new`；留空则不显示该入口。
+- `FEEDBACK_EMAIL`：可选的维护者邮箱，填了才会显示“打开邮件发送”；留空则
+  只保留本地记录和 GitHub 入口。
+- `FEEDBACK_WEBHOOK_URL`：可选。飞书/钉钉机器人 Webhook 会按对应格式推送，
+  其他 URL 收到 `{"text": "..."}`；这是唯一会自动送达维护者的方式。
+- `OPENAI_PRICE_INPUT` / `OPENAI_PRICE_OUTPUT`：每百万 token 的人民币价格，
+  用来在回答下方估算费用；留空或 0 时不显示。
+- `MATHCOACH_ENV_PATH` / `MATHCOACH_FEEDBACK_PATH`：测试或自定义路径用。
 
 ## 已知限制
 

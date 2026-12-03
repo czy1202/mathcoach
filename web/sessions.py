@@ -177,6 +177,38 @@ class SessionStore:
         with self._lock:
             return len(self._sessions)
 
+    def list_sessions(self, limit: int = 50) -> list[dict]:
+        """列出最近的会话摘要，供前端“历史”侧栏使用。
+
+        只返回标题、轮数和时间，不返回完整回答；正文仍由
+        ``GET /api/session/{id}`` 按需读取。
+        """
+        now = time.time()
+        with self._lock:
+            self._cleanup(now)
+            sessions = sorted(
+                self._sessions.values(),
+                key=lambda item: item.updated_at,
+                reverse=True,
+            )
+            summaries: list[dict] = []
+            for session in sessions:
+                if not session.turns:
+                    continue
+                first = session.original_question or str(
+                    session.turns[0].get("question") or ""
+                )
+                summaries.append({
+                    "id": session.id,
+                    "title": truncate_middle(first.strip(), 80),
+                    "turns": len(session.turns),
+                    "created_at": session.created_at,
+                    "updated_at": session.updated_at,
+                })
+                if len(summaries) >= max(1, limit):
+                    break
+            return summaries
+
     def begin_request(self, session: Session, request_id: str) -> bool:
         """标记会话正在处理某个请求；已有其他请求时返回 False。
 

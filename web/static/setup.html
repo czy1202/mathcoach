@@ -5,128 +5,372 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>mathcoach · 配置 API Key</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
   <style>
     :root {
-      --accent: #4f46e5;
-      --accent-deep: #3730a3;
-      --accent-soft: #eef2ff;
-      --ink: #111827;
-      --muted: #6b7280;
-      --line: #e5e7eb;
+      --blue-50: #eff6ff;
+      --blue-100: #dbeafe;
+      --blue-200: #bfdbfe;
+      --blue-400: #60a5fa;
+      --blue-500: #3b82f6;
+      --blue-600: #2563eb;
+      --blue-700: #1d4ed8;
+      --blue-900: #1e3a8a;
+      --ink: #0f1b33;
+      --muted: #5b6b85;
+      --line: #dfe7f5;
     }
     * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
     body {
       margin: 0;
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
-      background: radial-gradient(circle at 20% 0%, #eef2ff 0, #f8fafc 42%, #ffffff 100%);
+      padding: 28px 18px;
+      overflow-x: hidden;
       color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+        "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(900px 520px at 8% -10%, rgba(147, 197, 253, 0.55), transparent 62%),
+        radial-gradient(820px 520px at 96% 0%, rgba(186, 230, 253, 0.7), transparent 58%),
+        linear-gradient(165deg, #f6faff 0%, #eef5ff 45%, #f9fcff 100%);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(37, 99, 235, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(37, 99, 235, 0.05) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(ellipse 78% 62% at 50% 8%, #000 32%, transparent 76%);
+      -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 8%, #000 32%, transparent 76%);
+    }
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(10px);
+      opacity: 0.75;
+      animation: float 14s ease-in-out infinite alternate;
+    }
+    .orb-a {
+      width: 320px; height: 320px; left: -90px; top: 8%;
+      background: radial-gradient(circle at 30% 30%, rgba(96, 165, 250, 0.5), transparent 68%);
+    }
+    .orb-b {
+      width: 380px; height: 380px; right: -120px; bottom: -60px;
+      background: radial-gradient(circle at 60% 40%, rgba(56, 189, 248, 0.4), transparent 66%);
+      animation-delay: -6s;
+    }
+    @keyframes float {
+    0% { transform: translate3d(0, -8px, 0) scale(1); }
+    100% { transform: translate3d(10px, 12px, 0) scale(1.05); }
+    }
+
+    .stage {
+      width: min(560px, 100%);
+      perspective: 1200px;
+      position: relative;
+      z-index: 1;
     }
     .card {
-      width: min(520px, 100%);
-      padding: 34px 34px 28px;
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      background: #fff;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+      position: relative;
+      padding: 34px 34px 26px;
+      border-radius: 22px;
+      border: 1px solid rgba(191, 219, 254, 0.9);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(247, 251, 255, 0.94));
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.9) inset,
+        0 40px 90px -42px rgba(30, 64, 175, 0.65),
+        0 12px 30px -22px rgba(30, 64, 175, 0.55);
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      overflow: hidden;
     }
-    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background:
+        radial-gradient(360px 200px at 12% 0%, rgba(96, 165, 250, 0.18), transparent 70%),
+        radial-gradient(300px 220px at 100% 10%, rgba(14, 165, 233, 0.12), transparent 72%);
+    }
+    .card > * { position: relative; }
+
+    .brand {
+      display: flex; align-items: center; gap: 13px; margin-bottom: 26px;
+      transform: translateZ(26px);
+    }
     .brand-mark {
-      width: 44px; height: 44px; border-radius: 12px;
-      display: flex; align-items: center; justify-content: center;
-      background: var(--accent); color: #fff; font-size: 24px; font-weight: 700;
+      width: 48px; height: 48px; border-radius: 14px;
+      display: grid; place-items: center;
+      color: #fff; font-size: 26px; font-weight: 700;
+      font-family: "Times New Roman", "STIX Two Math", serif;
+      background: linear-gradient(145deg, #60a5fa 0%, #2563eb 48%, #1e40af 100%);
+      box-shadow:
+        0 14px 28px -12px rgba(37, 99, 235, 0.7),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        inset 0 -10px 18px rgba(15, 23, 42, 0.2);
     }
-    .brand h1 { margin: 0; font-size: 1.15rem; }
-    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; }
+    .brand h1 { margin: 0; font-size: 1.14rem; letter-spacing: 0.01em; }
+    .brand p { margin: 3px 0 0; color: var(--muted); font-size: 0.76rem; }
+
     .eyebrow {
-      margin: 0 0 8px; color: var(--accent); font-size: 0.7rem;
-      font-weight: 700; letter-spacing: 0.12em;
+      display: inline-flex; align-items: center; gap: 7px;
+      margin: 0 0 10px; padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--blue-200);
+      background: var(--blue-50);
+      color: var(--blue-700);
+      font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em;
+      transform: translateZ(18px);
     }
-    h2 { margin: 0 0 10px; font-size: 1.45rem; }
-    .lead { margin: 0 0 22px; color: var(--muted); font-size: 0.88rem; line-height: 1.7; }
-    label { display: block; margin-bottom: 7px; font-size: 0.8rem; font-weight: 600; }
+    .eyebrow::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--blue-500);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(115deg, #0b2a5b 0%, #1d4ed8 55%, #0ea5e9 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      transform: translateZ(14px);
+    }
+    .lead {
+      margin: 0 0 22px; color: var(--muted);
+      font-size: 0.87rem; line-height: 1.75;
+      transform: translateZ(10px);
+    }
+    .lead code {
+      padding: 1px 5px; border-radius: 5px;
+      background: #f2f7ff; border: 1px solid var(--blue-100);
+      color: var(--blue-700); font-size: 0.92em;
+    }
+
+    .features {
+      display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 20px;
+      transform: translateZ(10px);
+    }
+    .feature {
+      padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--blue-100);
+      background: rgba(255, 255, 255, 0.75);
+      color: #33507a; font-size: 0.7rem;
+    }
+
+    form { transform: translateZ(20px); }
+    label {
+      display: block; margin-bottom: 8px;
+      font-size: 0.78rem; font-weight: 700; letter-spacing: 0.01em;
+    }
+    .input-shell {
+      display: flex; align-items: center; gap: 10px;
+      padding: 3px 3px 3px 14px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(30, 64, 175, 0.05);
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    .input-shell:focus-within {
+      border-color: #93c5fd;
+      box-shadow:
+        0 0 0 4px rgba(59, 130, 246, 0.14),
+        0 10px 24px -16px rgba(37, 99, 235, 0.7);
+    }
+    .key-icon { width: 18px; height: 18px; flex: 0 0 auto; color: var(--blue-500); }
     input {
-      width: 100%; padding: 11px 13px; border: 1px solid #d1d5db; border-radius: 10px;
-      font-size: 0.9rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      outline: none; transition: border-color .15s, box-shadow .15s;
+      flex: 1; min-width: 0; padding: 11px 4px;
+      border: 0; outline: 0; background: transparent;
+      font-size: 0.9rem; color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     }
-    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
-    .hint { margin: 8px 0 0; color: var(--muted); font-size: 0.75rem; }
-    .hint a { color: var(--accent-deep); text-decoration: none; }
-    .actions { display: flex; gap: 10px; margin-top: 22px; }
-    button {
-      flex: 1; padding: 11px 16px; border-radius: 10px; border: 0; cursor: pointer;
-      font-size: 0.88rem; font-weight: 600; transition: filter .15s, background .15s;
+    input::placeholder { color: #a0aec4; }
+    .reveal {
+      flex: 0 0 auto; margin-right: 4px;
+      padding: 6px 9px; border: 0; border-radius: 8px;
+      background: #f2f7ff; color: var(--blue-700);
+      font-size: 0.7rem; font-weight: 600; cursor: pointer;
     }
-    button.primary { background: var(--accent); color: #fff; }
-    button.primary:hover { filter: brightness(1.05); }
+    .reveal:hover { background: #e6f0ff; }
+
+    .hint { margin: 9px 0 0; color: var(--muted); font-size: 0.74rem; }
+    .hint a { color: var(--blue-700); text-decoration: none; font-weight: 600; }
+    .hint a:hover { text-decoration: underline; }
+
+    .actions { display: flex; gap: 10px; margin-top: 20px; }
+    button.primary {
+      flex: 1; padding: 12px 18px; border: 0; border-radius: 12px;
+      color: #fff; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+      background: linear-gradient(145deg, #3b82f6 0%, #2563eb 55%, #1d4ed8 100%);
+      box-shadow:
+        0 14px 28px -14px rgba(37, 99, 235, 0.8),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: transform .16s ease, filter .16s ease, box-shadow .16s ease;
+    }
+    button.primary:hover:not(:disabled) {
+      transform: translateY(-1px); filter: brightness(1.04);
+      box-shadow:
+        0 18px 34px -14px rgba(37, 99, 235, 0.85),
+        inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
     button.primary:disabled { opacity: .6; cursor: not-allowed; }
     button.ghost {
-      flex: 0 0 auto; background: #fff; color: var(--muted);
-      border: 1px solid var(--line);
+      flex: 0 0 auto; padding: 12px 18px;
+      border: 1px solid var(--blue-200); border-radius: 12px;
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--blue-700); font-size: 0.86rem; font-weight: 600;
+      cursor: pointer;
     }
-    .message { margin-top: 16px; font-size: 0.8rem; line-height: 1.6; }
+    button.ghost:hover { background: #f2f8ff; border-color: #93c5fd; }
+
+    .message { margin-top: 14px; font-size: 0.79rem; line-height: 1.6; }
     .message.error { color: #b91c1c; }
     .message.ok { color: #047857; }
+
     .foot {
-      margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--line);
-      display: flex; justify-content: space-between; gap: 12px;
+      margin-top: 24px; padding-top: 16px;
+      border-top: 1px dashed rgba(191, 219, 254, 0.9);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
       color: var(--muted); font-size: 0.72rem;
+      transform: translateZ(8px);
     }
-    .foot a { color: var(--accent-deep); text-decoration: none; }
     .foot button {
-      flex: 0 0 auto; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid var(--line); background: #fff; color: var(--muted);
-      font-size: 0.72rem; font-weight: 500;
+      flex: 0 0 auto; padding: 5px 11px; border-radius: 999px;
+      border: 1px solid var(--line); background: #fff;
+      color: var(--muted); font-size: 0.72rem; cursor: pointer;
     }
+    .foot button:hover { border-color: #bfdbfe; color: var(--blue-700); }
+
     .hidden { display: none !important; }
+
+    /* 流光描边 + 按钮涟漪 */
+    @property --ring-angle {
+      syntax: "<angle>";
+      initial-value: 0deg;
+      inherits: false;
+    }
+    @keyframes ring-spin { to { --ring-angle: 360deg; } }
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      padding: 1.5px;
+      border-radius: inherit;
+      background: conic-gradient(
+        from var(--ring-angle),
+        transparent 0 56%,
+        rgba(96, 165, 250, 0.9) 72%,
+        rgba(14, 165, 233, 0.95) 80%,
+        transparent 92%
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      animation: ring-spin 6s linear infinite;
+      pointer-events: none;
+    }
+    .card:hover::after { opacity: 1; }
+
+    button.primary { position: relative; overflow: hidden; }
+    .ripple-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+      transform: scale(0);
+      animation: ripple-out 0.6s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes ripple-out { to { transform: scale(1); opacity: 0; } }
+
+    @media (max-width: 560px) {
+      .card { padding: 26px 22px 22px; border-radius: 18px; }
+      h2 { font-size: 1.35rem; }
+      .actions { flex-direction: column; }
+      button.ghost { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .orb { animation: none; }
+      .card { transition: none; }
+    }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div class="brand">
-      <div class="brand-mark">∑</div>
-      <div>
-        <h1>mathcoach</h1>
-        <p>CMC 数学竞赛解题 Agent</p>
+  <div class="orb orb-a" aria-hidden="true"></div>
+  <div class="orb orb-b" aria-hidden="true"></div>
+
+  <main class="stage">
+    <section class="card" id="setup-card">
+      <div class="brand">
+        <div class="brand-mark">∑</div>
+        <div>
+          <h1>mathcoach</h1>
+          <p>CMC 数学竞赛解题 Agent</p>
+        </div>
       </div>
-    </div>
 
-    <p class="eyebrow">FIRST RUN</p>
-    <h2 id="title">填入 API Key</h2>
-    <p class="lead" id="lead">
-      解题和图片识题都使用 DeepSeek。请粘贴你自己的 API Key，
-      它只会保存在本机 mathcoach 目录的 <code>.env</code> 里，不会上传到别处。
-    </p>
-
-    <form id="setup-form">
-      <label for="api-key">DeepSeek API Key</label>
-      <input id="api-key" type="password" autocomplete="off" spellcheck="false"
-             placeholder="sk-..." />
-      <p class="hint">
-        还没有 Key？到
-        <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">
-          platform.deepseek.com
-        </a>
-        创建一个。
+      <p class="eyebrow">FIRST RUN</p>
+      <h2 id="title">连接你的 DeepSeek</h2>
+      <p class="lead" id="lead">
+        解题和图片识题都使用 DeepSeek。粘贴你自己的 API Key，
+        它只保存在本机 <code>.env</code> 文件里，不会上传到任何地方。
       </p>
-      <div class="actions">
-        <button type="submit" class="primary" id="save-btn">保存并进入</button>
-        <button type="button" class="ghost hidden" id="enter-btn">进入主界面</button>
+
+      <div class="features" aria-hidden="true">
+        <span class="feature">分步讲解</span>
+        <span class="feature">sympy 验证</span>
+        <span class="feature">真题检索</span>
+        <span class="feature">拍照识题</span>
       </div>
-    </form>
 
-    <p class="message hidden" id="message"></p>
+      <form id="setup-form" autocomplete="off">
+        <label for="api-key">DeepSeek API Key</label>
+        <div class="input-shell">
+          <svg class="key-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="15" r="4"></circle>
+            <path d="M11 12 20 3M16 7l2 2M14 9l2 2"></path>
+          </svg>
+          <input id="api-key" type="password" spellcheck="false"
+                 placeholder="sk-..." autocomplete="new-password" />
+          <button type="button" class="reveal" id="reveal-btn">显示</button>
+        </div>
+        <p class="hint">
+          还没有 Key？到
+          <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">
+            platform.deepseek.com
+          </a>
+          创建一个。
+        </p>
 
-    <div class="foot">
-      <span>关闭服务后需要重新双击 mathcoach.exe</span>
-      <button type="button" id="quit-btn">退出 mathcoach</button>
-    </div>
+        <div class="actions">
+          <button type="submit" class="primary" id="save-btn">保存并进入</button>
+          <button type="button" class="ghost hidden" id="enter-btn">直接进入</button>
+        </div>
+      </form>
+
+      <p class="message hidden" id="message"></p>
+
+      <div class="foot">
+        <span>需要停止服务时，点右侧退出</span>
+        <button type="button" id="quit-btn">退出 mathcoach</button>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -135,14 +379,64 @@
       const token = params.get("token") || sessionStorage.getItem("mc_token") || "";
       if (token) sessionStorage.setItem("mc_token", token);
 
+      const card = document.getElementById("setup-card");
       const form = document.getElementById("setup-form");
       const input = document.getElementById("api-key");
+      const revealBtn = document.getElementById("reveal-btn");
       const saveBtn = document.getElementById("save-btn");
       const enterBtn = document.getElementById("enter-btn");
       const message = document.getElementById("message");
       const title = document.getElementById("title");
       const lead = document.getElementById("lead");
       const quitBtn = document.getElementById("quit-btn");
+
+      // 轻微 3D 倾斜：只在鼠标设备上启用，触屏和减少动效时保持静止。
+      if (
+        window.matchMedia("(pointer: fine)").matches &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        card.addEventListener("pointermove", (event) => {
+          const rect = card.getBoundingClientRect();
+          const px = (event.clientX - rect.left) / rect.width - 0.5;
+          const py = (event.clientY - rect.top) / rect.height - 0.5;
+          card.style.transform =
+            `rotateX(${(-py * 4).toFixed(2)}deg) ` +
+            `rotateY(${(px * 5).toFixed(2)}deg) translateY(-2px)`;
+        });
+        card.addEventListener("pointerleave", () => {
+          card.style.transform = "";
+        });
+      }
+
+      // 保存按钮：点击涟漪 + 轻微磁吸
+      saveBtn.addEventListener("click", (event) => {
+        const rect = saveBtn.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height) * 2;
+        const dot = document.createElement("span");
+        dot.className = "ripple-dot";
+        dot.style.width = `${size}px`;
+        dot.style.height = `${size}px`;
+        dot.style.left = `${event.clientX - rect.left - size / 2}px`;
+        dot.style.top = `${event.clientY - rect.top - size / 2}px`;
+        saveBtn.appendChild(dot);
+        window.setTimeout(() => dot.remove(), 650);
+      });
+
+      if (
+        window.matchMedia("(pointer: fine)").matches &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        saveBtn.addEventListener("pointermove", (event) => {
+          const rect = saveBtn.getBoundingClientRect();
+          const dx = (event.clientX - rect.left) / rect.width - 0.5;
+          const dy = (event.clientY - rect.top) / rect.height - 0.5;
+          saveBtn.style.transform =
+            `translate(${(dx * 3).toFixed(2)}px, ${(dy * 3).toFixed(2)}px)`;
+        });
+        saveBtn.addEventListener("pointerleave", () => {
+          saveBtn.style.transform = "";
+        });
+      }
 
       function show(text, kind) {
         message.textContent = text;
@@ -160,8 +454,9 @@
           const response = await fetch("/api/setup/status");
           const data = await response.json();
           if (data.key_set) {
-            title.textContent = "API Key 已配置";
-            lead.textContent = "可以直接进入主界面；如果需要换一个 Key，在下面重新粘贴保存即可。";
+            title.textContent = "API Key 已连接";
+            lead.textContent =
+              "可以直接进入主界面；如果需要换一个 Key，在下面重新粘贴保存即可。";
             enterBtn.classList.remove("hidden");
             saveBtn.textContent = "保存新 Key";
             input.placeholder = "留空则保持当前 Key";
@@ -170,6 +465,12 @@
           // 状态读取失败不阻塞填写
         }
       }
+
+      revealBtn.addEventListener("click", () => {
+        const showing = input.type === "text";
+        input.type = showing ? "password" : "text";
+        revealBtn.textContent = showing ? "显示" : "隐藏";
+      });
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -190,7 +491,7 @@
           if (!response.ok) {
             throw new Error(data.detail || "保存失败，请重试。");
           }
-          show("保存成功，正在进入主界面…", "ok");
+          show("连接成功，正在进入主界面…", "ok");
           setTimeout(enterApp, 600);
         } catch (error) {
           show(error.message || "保存失败，请重试。", "error");
@@ -210,8 +511,9 @@
             body: JSON.stringify({ token }),
           });
           document.body.innerHTML =
-            '<main class="card"><h2>mathcoach 已停止</h2>' +
-            '<p class="lead">可以关闭这个页面；下次双击 mathcoach.exe 重新启动。</p></main>';
+            '<main class="stage"><section class="card"><h2>mathcoach 已停止</h2>' +
+            '<p class="lead">可以关闭这个页面；下次双击 mathcoach.exe 重新启动。</p>' +
+            "</section></main>";
         } catch (_) {
           quitBtn.disabled = false;
         }

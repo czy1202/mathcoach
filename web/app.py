@@ -13,6 +13,7 @@
 
 import asyncio
 import json
+import httpx
 import os
 import queue
 import re
@@ -231,6 +232,15 @@ def reset_clients() -> None:
         _fast_client = None
 
 
+def estimate_cost(prompt_tokens: int, completion_tokens: int) -> float:
+    """按每百万 token 单价估算本次请求费用；价格为 0 时返回 0。"""
+    total = (
+        prompt_tokens / 1_000_000 * config.OPENAI_PRICE_INPUT
+        + completion_tokens / 1_000_000 * config.OPENAI_PRICE_OUTPUT
+    )
+    return round(total, 6)
+
+
 DEFAULT_ENV_VALUES = {
     "OPENAI_BASE_URL": "https://api.deepseek.com",
     "OPENAI_MODEL": "deepseek-flash",
@@ -239,10 +249,15 @@ DEFAULT_ENV_VALUES = {
 }
 
 
-def write_api_key(api_key: str) -> None:
-    """把 Key 写入 .env，并补齐桌面版需要的默认项。
+def write_settings(
+    *,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    model: str | None = None,
+) -> None:
+    """把设置写入 .env，并补齐桌面版需要的默认项。
 
-    只替换 OPENAI_API_KEY，其余注释和其他配置原样保留；写入用临时文件
+    只替换传入的字段，其余注释和其他配置原样保留；写入用临时文件
     再替换，避免中途失败留下半个文件。
     """
     path = ENV_PATH
@@ -251,7 +266,13 @@ def write_api_key(api_key: str) -> None:
     if path.exists():
         lines = path.read_text(encoding="utf-8").splitlines()
 
-    replaced = {"OPENAI_API_KEY": api_key}
+    replaced: dict[str, str] = {}
+    if api_key:
+        replaced["OPENAI_API_KEY"] = api_key
+    if base_url:
+        replaced["OPENAI_BASE_URL"] = base_url
+    if model:
+        replaced["OPENAI_MODEL"] = model
     out: list[str] = []
     for line in lines:
         stripped = line.strip()
@@ -568,6 +589,9 @@ class AskResponse(BaseModel):
     tool_calls: int = 0
     tool_errors: int = 0
     tokens: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cost: float = 0.0
     trace_file: str | None = None
     steps: list[StepInfo] = Field(default_factory=list)
     tools: list[ToolInfo] = Field(default_factory=list)
@@ -1025,12 +1049,42 @@ class SetupStatus(BaseModel):
 
 
 class SetupKeyRequest(BaseModel):
-    api_key: str = Field(min_length=8, max_length=200)
+    api_key: str = Field(default="", max_length=200)
+    base_url: str = Field(default="", max_length=300)
+    model: str = Field(default="", max_length=100)
     token: str = ""
 
 
 class ShutdownRequest(BaseModel):
     token: str = ""
+
+
+class FeedbackRequest(BaseModel):
+    category: str = Field(default="other", max_length=40)
+    content: str = Field(min_length=2, max_length=4000)
+    contact: str = Field(default="", max_length=200)
+    page: str = Field(default="", max_length=100)
+    question_id: str = Field(default="", max_length=100)
+
+
+class FeedbackResponse(BaseModel):
+    ok: bool = True
+    email: str = ""
+    issue_url: str = ""
+    delivered: bool = False
+    message: str = ""
+
+
+class SessionSummary(BaseModel):
+    id: str
+    title: str = ""
+    turns: int = 0
+    created_at: float = 0
+    updated_at: float = 0
+
+
+class SessionListResponse(BaseModel):
+    sessions: list[SessionSummary] = Field(default_factory=list)
 
 
 def _require_setup_token(token: str) -> None:
@@ -1045,6 +1099,23 @@ def _require_setup_token(token: str) -> None:
 def setup_page() -> FileResponse:
     """首次启动的 API Key 设置页。"""
     return FileResponse(STATIC_DIR / "setup.html")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def web_manifest() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"},
+    )
 
 
 @app.get("/api/setup/status", response_model=SetupStatus)
@@ -1063,11 +1134,20 @@ def setup_key(payload: SetupKeyRequest) -> SetupStatus:
     """保存用户填写的 API Key，并立即重建模型客户端。"""
     _require_setup_token(payload.token)
     api_key = payload.api_key.strip()
-    if not api_key:
+    base_url = payload.base_url.strip()
+    model = payload.model.strip()
+    if api_key and len(api_key) < 8:
+        raise HTTPException(status_code=400, detail="API Key 格式不正确。")
+    if not api_key and not config.OPENAI_API_KEY.strip():
         raise HTTPException(status_code=400, detail="API Key 不能为空。")
 
-    write_api_key(api_key)
-    config.OPENAI_API_KEY = api_key
+    write_settings(api_key=api_key or None, base_url=base_url or None, model=model or None)
+    if api_key:
+        config.OPENAI_API_KEY = api_key
+    if base_url:
+        config.OPENAI_BASE_URL = base_url
+    if model:
+        config.OPENAI_MODEL = model
     for key, value in DEFAULT_ENV_VALUES.items():
         if not getattr(config, key, ""):
             setattr(config, key, value)
@@ -1087,6 +1167,82 @@ def shutdown(payload: ShutdownRequest) -> dict:
 
     threading.Thread(target=_exit_later, daemon=True).start()
     return {"ok": True}
+
+
+FEEDBACK_LOG = Path(os.getenv("MATHCOACH_FEEDBACK_PATH", "data/feedback.jsonl"))
+
+
+def _format_feedback(payload: FeedbackRequest) -> str:
+    lines = [
+        f"类型：{payload.category}",
+        f"内容：{payload.content.strip()}",
+    ]
+    if payload.contact.strip():
+        lines.append(f"联系方式：{payload.contact.strip()}")
+    if payload.page.strip():
+        lines.append(f"页面：{payload.page.strip()}")
+    if payload.question_id.strip():
+        lines.append(f"题目：{payload.question_id.strip()}")
+    lines.append(f"时间：{time.strftime('%Y-%m-%d %H:%M:%S')}")
+    lines.append(f"模型：{config.OPENAI_MODEL or '未配置'}")
+    return "\n".join(lines)
+
+
+def _deliver_feedback(text: str) -> bool:
+    """把反馈推送到 Webhook；未配置或失败时返回 False。"""
+    url = config.FEEDBACK_WEBHOOK_URL.strip()
+    if not url:
+        return False
+    if "feishu" in url or "larksuite" in url:
+        body: dict = {"msg_type": "text", "content": {"text": text}}
+    elif "dingtalk" in url:
+        body = {"msgtype": "text", "text": {"content": text}}
+    else:
+        body = {"text": text}
+    try:
+        response = httpx.post(url, json=body, timeout=6.0)
+        response.raise_for_status()
+        return True
+    except Exception:
+        return False
+
+
+@app.post("/api/feedback", response_model=FeedbackResponse)
+def submit_feedback(payload: FeedbackRequest) -> FeedbackResponse:
+    """接收首页/设置页的反馈：本地留档，并尽量推送到维护者。"""
+    text = _format_feedback(payload)
+    try:
+        FEEDBACK_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with FEEDBACK_LOG.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({
+                "category": payload.category,
+                "content": payload.content,
+                "contact": payload.contact,
+                "page": payload.page,
+                "question_id": payload.question_id,
+                "time": time.time(),
+                "model": config.OPENAI_MODEL,
+            }, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+    delivered = _deliver_feedback(text)
+    message = "反馈已送达，谢谢！" if delivered else "反馈已记录，也可以发邮件给我们。"
+    return FeedbackResponse(
+        email=config.FEEDBACK_EMAIL,
+        issue_url=config.FEEDBACK_ISSUE_URL,
+        delivered=delivered,
+        message=message,
+    )
+
+
+@app.get("/api/sessions", response_model=SessionListResponse)
+def list_sessions(limit: int = 50) -> SessionListResponse:
+    """历史会话列表，供左侧“历史”抽屉使用。"""
+    limit = min(max(limit, 1), 200)
+    return SessionListResponse(
+        sessions=[SessionSummary(**item) for item in SESSIONS.list_sessions(limit)]
+    )
 
 
 @app.get("/api/health")
@@ -1580,6 +1736,12 @@ def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
             tool_calls=tracer.tool_calls,
             tool_errors=tracer.tool_errors,
             tokens=tracer.usage["total_tokens"],
+            prompt_tokens=tracer.usage["prompt_tokens"],
+            completion_tokens=tracer.usage["completion_tokens"],
+            cost=estimate_cost(
+                tracer.usage["prompt_tokens"],
+                tracer.usage["completion_tokens"],
+            ),
             trace_file=trace_path.name,
             steps=collect_steps(tracer.events),
             tools=collect_tools(tracer.events),
@@ -1700,6 +1862,11 @@ def ask_multi(req: MultiAskRequest):
                 "turn_id": turn_id,
                 "turn": turn,
                 "follow_up": follow_up,
+                "tokens": tracer.usage["total_tokens"],
+                "cost": estimate_cost(
+                    tracer.usage["prompt_tokens"],
+                    tracer.usage["completion_tokens"],
+                ),
                 # 多 Agent 也提供“相关真题”，即使 Solver 没有主动调用检索工具
                 "related_problems": collect_related(
                     tracer.events,
