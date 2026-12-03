@@ -125,6 +125,22 @@ python -m web.app
 | 设置 | 顶栏「设置」→ 修改 Key / 模型 / Base URL、切换深色模式 |
 | 反馈 | 首页「遇到问题？提交反馈」→ 邮件或 GitHub Issue |
 
+### 查看真题与官方答案
+
+![查看真题](docs/screens/papers.png)
+
+### 设置
+
+![设置](docs/screens/settings.png)
+
+### 历史会话
+
+![历史会话](docs/screens/history.png)
+
+### 提交反馈
+
+![提交反馈](docs/screens/feedback.png)
+
 ## 开发者命令
 
 ```bash
