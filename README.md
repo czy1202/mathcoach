@@ -2,67 +2,90 @@
 
 面向 CMC（中国大学生数学竞赛）/ 考研数学的解题 Agent。
 
-许可证：[MIT](LICENSE)。
+输入一道题（文字或截图），它会给出**涉及的知识点、解题思路、分步过程、最终答案**，
+并从 399 道 CMC 历年真题中推荐相关题目和官方解答。
 
-目标不是"把题目转发给大模型"：模型负责讲解和推导，关键计算交给 sympy
-工具验证；题干信息不全时明确要求补充；每次改动都用固定评测集跑分对比，
-让"变好了还是变差了"有数据可依。
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![Tests](https://img.shields.io/badge/tests-486%20passed-brightgreen)](#)
+[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/czy1202/mathcoach/releases/tag/v1.0.0)
 
-![mathcoach 首页](docs/web-home-cover.png)
+![mathcoach 首页](docs/screens/home.png)
 
-## 项目规格
+## 它能做什么
 
-- 输入：文字题目（自然语言或 LaTeX）；Web 版可选上传/粘贴题目截图，
-  默认经 DeepSeek 视觉模型（`deepseek-flash`）整页识别成可编辑文本后再解题；
-  也支持本地 Ollama / SimpleTex 作为备选
-- 输出：
-  - 快速模式：最终答案 + 必要关键步骤 + 工具验证状态，最后一行固定为
-    `最终答案：<答案>`
-  - 详细模式：涉及的知识点、解题思路、分步解题过程、最后统一答案；
-    由 Planner → Solver → Verifier 生成并复核
-- 工具：sympy（等价比对）；隔离子进程里的 Python（数值积分、估算、答案验证）；
-  CMC 非数学类历年真题检索
-- 真题推荐：回答后附“相关真题”卡片（出处 + 题干 + 知识点），检索结果不作为
-  本题的条件；检索用 BM25 + BGE 向量 + RRF
-- 拒答：题干信息不全，或题目本身是未解决猜想时，说明原因并请用户补充，
-  不引入假设硬答
-- 成功标准：2024、2025 两年 CMC 真题共 34 题（每年 6 填空 + 6 选择 +
-  5 解答），总通过率 ≥ 70%
-- 暂不实现：cross-encoder rerank、手写公式的专项识别优化
+| 能力 | 说明 |
+|---|---|
+| 文字解题 | 自然语言或 LaTeX 题目，支持填空、选择、计算、证明 |
+| 图片识题 | 上传/粘贴题目截图，识别成可编辑题目卡后再解题 |
+| 分步讲解 | 知识点、思路、分步骤过程，最后单独给出最终答案 |
+| 工具验证 | 关键计算交给 sympy / 隔离子进程里的 Python，不靠心算 |
+| 相关真题 | 从 399 道 CMC 真题中检索相似题，可展开官方答案与参考解答 |
+| 多 Agent | 详细模式由 Planner → Solver → Verifier 生成并复核 |
+| 拒答 | 题干缺条件或题目本身是未解决猜想时，要求补充，不硬答 |
 
-## 快速开始
+不只“把题目转发给大模型”：模型负责讲解和推导，关键计算有工具验证；
+每次改动都用固定的 2024/2025 真题评测集跑分对比，让“变好了还是变差了”有数据可依。
 
-仓库自带：
+## 快速开始（Windows，推荐）
 
-- `kb/`：399 道题 + 212 道官方答案 + 展示用 LaTeX + BGE 文档向量
-- `models/bge-small-zh-v1.5`：BGE 模型（Git LFS 管理，约 92 MB）
+### 1. 下载桌面版
 
-用户只需要准备 **Python 3.10+** 和 **自己的 DeepSeek API Key**。
+[下载 mathcoach-win64.zip](https://github.com/czy1202/mathcoach/releases/download/v1.0.0/mathcoach-win64.zip)
+（约 62 MB，无需安装 Python）
+
+### 2. 解压并双击
+
+解压到任意可写目录（桌面即可），双击 `mathcoach.exe`。
+
+首次运行 Windows SmartScreen 可能拦截，点「更多信息 → 仍要运行」。
+控制台窗口会在启动成功后自动隐藏。
+
+### 3. 在网页里填 API Key
+
+浏览器会自动打开设置页：
+
+![设置页](docs/screens/setup.png)
+
+粘贴自己的 [DeepSeek API Key](https://platform.deepseek.com/api_keys)，
+点「保存并进入」。
+
+- Key 只保存在本机 `mathcoach.exe` 同目录的 `.env` 文件里
+- 不会上传到任何第三方，也不会写进 GitHub
+- 需要联网；解题和识图都调用 DeepSeek
+
+### 4. 开始提问
+
+![问答示例](docs/screens/chat.png)
+
+- 输入题目后按 Enter 发送，Shift+Enter 换行
+- 图片按钮或 `Ctrl+V` 粘贴截图
+- 回答下方会附「相关真题」，点右下角「答案」可直接展开官方解答
+- 右上角「历史」「设置」；设置里可以切换深色模式
+- 停止服务请点右上角「退出」；直接关闭浏览器标签不会结束后台进程
+
+桌面版是轻量包：内置题库，但不打包 BGE/torch，检索固定使用 BM25
+（Recall@1 约 74.5%，源码混合检索为 83.0%）。
+
+## 从源码运行
+
+需要 **Python 3.10+**、**Git LFS**（BGE 模型约 92 MB）。
 
 ### Windows
 
-- 安装 Python 3.10+，勾选 “Add Python to PATH”
-- 安装 Git LFS（首次使用）
-- clone 仓库：
+```bash
+git lfs install
+git clone https://github.com/czy1202/mathcoach.git
+cd mathcoach
+```
 
-  ```bash
-  git lfs install
-  git clone https://github.com/czy1202/mathcoach.git
-  cd mathcoach
-  ```
+双击 `start.bat`。首次运行会创建 `.env` 并打开记事本，填写：
 
-- 双击 `start.bat`
-- 在自动打开的记事本里填写：
+```bash
+OPENAI_API_KEY=你的 DeepSeek Key
+```
 
-  ```bash
-  OPENAI_API_KEY=你的 DeepSeek Key
-  ```
-
-- 保存并关闭记事本，脚本会自动启动服务并打开：
-
-  ```text
-  http://127.0.0.1:8000
-  ```
+保存并关闭记事本，脚本会安装依赖、启动服务并打开浏览器。
 
 ### macOS / Linux
 
@@ -74,8 +97,6 @@ chmod +x start.sh
 ./start.sh
 ```
 
-首次运行会创建 `.env`，填写 `OPENAI_API_KEY` 后重新运行即可。
-
 ### 手动启动
 
 ```bash
@@ -84,77 +105,43 @@ python -m venv .venv
 .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env        # macOS/Linux: cp .env.example .env
-# 只需填写 OPENAI_API_KEY；kb/ 和 models/ 路径已经在 .env.example 里配好
+# 只需填写 OPENAI_API_KEY；kb/ 和 models/ 路径已经配好
 python -m web.app
 ```
 
-不需要安装 Ollama，也不需要自己的服务器。
+打开 `http://127.0.0.1:8000`。不需要 Ollama，也不需要自己的服务器。
 
-### 桌面版（Windows，无需安装 Python）
+## 使用说明
 
-从 GitHub **Releases** 下载 `mathcoach-win64.zip`，解压后：
+| 功能 | 怎么用 |
+|---|---|
+| 文字解题 | 输入题目，Agent 自动判断题型并给出完整解答 |
+| 图片识题 | 点输入框左侧图片按钮或 `Ctrl+V` 粘贴截图，核对题目卡后发送 |
+| 查看真题 | 首页「查看真题」→ 第 1–17 届 → 选择试卷 → 显示答案 |
+| 相关真题 | 回答下方卡片，右下角「答案」直接展开官方答案和参考解答 |
+| 按届找题 | 直接说「第七届初赛压轴题」，Agent 会定位并解答 |
+| 追问 | 在输入框继续问「这一步为什么」；步骤旁也有「问这一步」 |
+| 历史会话 | 顶栏「历史」→ 选择会话恢复，或删除 |
+| 设置 | 顶栏「设置」→ 修改 Key / 模型 / Base URL、切换深色模式 |
+| 反馈 | 首页「遇到问题？提交反馈」→ 邮件或 GitHub Issue |
 
-1. 双击 `mathcoach.exe`
-2. 浏览器自动打开设置页，在页面里粘贴自己的 DeepSeek API Key
-3. 保存后进入主界面；Key 只写入本机 `.env`，不会上传
-
-打包版启动成功后会隐藏黑色控制台窗口，不需要在命令行里输入任何内容。
-需要停止时点页面右上角的「退出」；直接关闭浏览器标签不会结束后台服务。
-
-首次运行时 Windows SmartScreen 可能拦截，点“更多信息 → 仍要运行”即可。
-如果设置页打不开，检查是否被其他程序占用了 8000–8009 端口。
-
-桌面版是轻量包：内置知识库，但不打包 BGE/torch，检索固定使用 BM25
-（Recall@1 约 74.5%，混合检索为 83.0%）。需要完整混合检索时，用源码方式运行。
-
-自己构建桌面版：
-
-```bat
-build_exe.bat
-:: 产物：dist\mathcoach\mathcoach.exe，以及 dist\mathcoach-win64.zip
-```
-
-### 开发者命令
+## 开发者命令
 
 ```bash
 python ask.py "计算 lim(x→0) sin x / x"   # 真实模型一问一答
-python ask.py                              # 连续提问模式，exit 退出
 python ask.py --stub "1+1"                 # 离线假模型，不联网
-python -m web.app                          # 本地 Web 版，打开 http://127.0.0.1:8000
-python -m rag.search "二重积分" --top 5     # 命令行检索真题（默认混合检索）
-python -m rag.search "二重积分" --retriever bm25   # 只跑 BM25，便于对照
+python -m web.app                          # 本地 Web 版
+python -m rag.search "二重积分" --top 5     # 命令行检索真题
 python -m rag.evaluate --misses             # 检索评测：BM25 / BGE / RRF
-python agent.py                     # StubClient 离线演示，不联网
-python -m eval.run_eval --stub      # 离线跑通评测流程
-python -m eval.run_eval --real      # 真实模型跑评测并输出通过率
-python -m eval.run_eval --real --verify   # 再对失败的题做独立复核 + 重解
-python -m eval.ablation --stub            # 消融流程冒烟（A/C 配置）
-python -m eval.ablation --real --kinds 填空 --limit 6   # 小样本消融
-python -m eval.trace_report traces/eval-xxxx.jsonl   # 查看耗时 / token / 工具调用
-python -m eval.ocr_eval --sections fill,choice,solve   # OCR 评测：真题裁成单题
-python -m eval.ocr_eval --degrade phone               # 同一批题模拟手机拍照退化
-pytest                              # 486 个测试
+python -m eval.run_eval --real              # 真实模型跑 34 题评测
+python -m eval.run_eval --real --verify     # 再加独立复核 + 重解
+python -m eval.trace_report traces/eval-xxxx.jsonl
+python -m eval.ocr_eval --sections fill,choice,solve
+pytest                                      # 486 个测试
 ```
-
-如果要重建知识库（仓库不包含 PDF）：
-
-```bash
-python -m rag.build --papers-dir papers    # 需要用户自备 PDF
-python -m rag.build_embeddings
-python -m rag.latex
-```
-
-`eval.run_eval` 的常用开关：
-
-| 开关 | 作用 |
-| --- | --- |
-| `--real` / `--stub` | 真实模型 / 离线假模型（默认 stub） |
-| `--verify` | 首轮未通过的题交给独立复核器；复核确认错误时反馈重解一次 |
-| `--limit N` | 只跑前 N 题，用于冒烟测试 |
-| `--trace-dir DIR` | 轨迹输出目录，默认 `traces/` |
-| `--no-trace` | 不写轨迹文件 |
 
 ## Web 版（本地）
+
 
 ```bash
 python -m web.app
@@ -261,13 +248,9 @@ SIMPLETEX_TOKEN=用户自己的令牌
 - 可展开的解题轨迹：每一步模型调用的耗时，以及每次工具调用的参数和结果
 - 每次提问写一条 `traces/web-*.jsonl`，和评测轨迹使用同一套格式
 
-![Web 欢迎页](docs/web-welcome.png)
 
-![Web 问答与公式渲染](docs/web-preview.png)
 
-![多轮追问](docs/web-followup.png)
 
-![相关真题检索](docs/web-rag.png)
 
 后端接口：
 
