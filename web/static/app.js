@@ -826,6 +826,7 @@
       await submitMultiQuestion(question, {
         appendUser: false,
         after: anchor || message,
+        inside: Boolean(anchor),
       });
       upgrade.textContent = "已生成详细过程";
     });
@@ -842,6 +843,7 @@
 
     const addUserMessage = options.appendUser !== false;
     const after = options.after || null;
+    const inside = options.inside === true;
 
     clearOcrStatus();
     clearOcrDraft();
@@ -854,7 +856,9 @@
     }
 
     const progress = createAgentProgress();
-    if (after) {
+    if (after && inside) {
+      after.appendChild(progress);
+    } else if (after) {
       after.insertAdjacentElement("afterend", progress);
     } else {
       chat.appendChild(progress);
@@ -918,7 +922,9 @@
                 sessionId = data.session_id;
                 rememberSession(sessionId);
               }
-              input.placeholder = "继续追问这道题，例如：这一步为什么？";
+              if (!inside) {
+                input.placeholder = "继续追问这道题，例如：这一步为什么？";
+              }
               const message = createAssistantMessage(data);
               applyAnswerCardPolicy(message, question);
               const meta = message.querySelector(".meta");
@@ -935,7 +941,7 @@
                 message.querySelector(".bubble").appendChild(note);
               }
               progress.replaceWith(message);
-              scrollToElement(message);
+              if (message.offsetParent) scrollToElement(message);
             } else if (event.type === "error") {
               clearInterval(progress._timer);
               clearAgentStream(progress);
