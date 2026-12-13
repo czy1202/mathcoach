@@ -3670,3 +3670,90 @@ button.primary:active {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---------- 整页多题：题号标签与分栏 ---------- */
+.multi-answer {
+  animation: none;
+  opacity: 1;
+  filter: none;
+}
+
+.multi-answer .bubble {
+  max-width: min(860px, 100%);
+}
+
+.multi-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.multi-title {
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.multi-hint {
+  color: var(--soft);
+  font-size: 0.78rem;
+}
+
+.multi-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.multi-tab {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  padding: 6px 13px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease,
+    background 0.16s ease, transform 0.16s ease;
+}
+
+.multi-tab:hover {
+  color: var(--accent);
+  border-color: #bfdbfe;
+  transform: translateY(-1px);
+}
+
+.multi-tab.active {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #3b82f6, var(--accent-deep));
+  box-shadow: 0 8px 18px -10px rgba(37, 99, 235, 0.8);
+}
+
+.multi-pane .bubble {
+  max-width: 100%;
+}
+
+.multi-pane .meta {
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .multi-head {
+    display: block;
+  }
+  .multi-hint {
+    display: block;
+    margin-top: 4px;
+  }
+  .multi-tab {
+    padding: 6px 11px;
+  }
+}

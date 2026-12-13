@@ -7,7 +7,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-486%20passed-brightgreen)](#)
+[![Tests](https://img.shields.io/badge/tests-492%20passed-brightgreen)](#)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/czy1202/mathcoach/releases/tag/v1.0.0)
 
 ![mathcoach 首页](docs/screens/home.png)
@@ -19,6 +19,7 @@
 | 文字解题 | 自然语言或 LaTeX 题目，支持填空、选择、计算、证明 |
 | 图片识题 | 上传/粘贴题目截图，识别成可编辑题目卡后再解题 |
 | 分步讲解 | 知识点、思路、分步骤过程，最后单独给出最终答案 |
+| 整页多题 | 自动识别 1/2/3 题号，按题分栏，点题号查看对应解答 |
 | 工具验证 | 关键计算交给 sympy / 隔离子进程里的 Python，不靠心算 |
 | 相关真题 | 从 399 道 CMC 真题中检索相似题，可展开官方答案与参考解答 |
 | 多 Agent | 详细模式由 Planner → Solver → Verifier 生成并复核 |
@@ -116,6 +117,7 @@ python -m web.app
 | 功能 | 怎么用 |
 |---|---|
 | 文字解题 | 输入题目，Agent 自动判断题型并给出完整解答 |
+| 整页多题 | 一次粘贴多道题，自动按题号拆开，用「第1题 / 第2题」标签切换 |
 | 图片识题 | 点输入框左侧图片按钮或 `Ctrl+V` 粘贴截图，核对题目卡后发送 |
 | 查看真题 | 首页「查看真题」→ 第 1–17 届 → 选择试卷 → 显示答案 |
 | 相关真题 | 回答下方卡片，右下角「答案」直接展开官方答案和参考解答 |
@@ -153,7 +155,7 @@ python -m eval.run_eval --real              # 真实模型跑 34 题评测
 python -m eval.run_eval --real --verify     # 再加独立复核 + 重解
 python -m eval.trace_report traces/eval-xxxx.jsonl
 python -m eval.ocr_eval --sections fill,choice,solve
-pytest                                      # 486 个测试
+pytest                                      # 492 个测试
 ```
 
 ## Web 版（本地）
@@ -284,6 +286,11 @@ SIMPLETEX_TOKEN=用户自己的令牌
   verifier / revision）、Solver 正文的 `delta` 事件和最后的 `final` 事件；
   点停止会通过 `/api/ask/cancel` 中断当前阶段。最终回答会写入会话并返回
   `turn_id` / `solution`，因此回答下方的“问这一步”仍可用
+- `POST /api/ask-paper-stream`：请求体 `{question, mode?}`。自动按
+  `1.` / `2.` / `一、` / `二、` 等题号切分整页文本，逐题使用独立会话求解；
+  返回 `text/event-stream`，依次推送 `start`、`part_start`、`part_done`
+  和带全部题目结果的 `done`。单题输入仍走 `/api/ask` 或 `/api/ask-stream`，
+  行为不变。
 - `POST /api/ask-step`：针对某一轮回答中的某一步追问。请求体为
   `{question, parent_session_id, parent_turn_id?, parent_turn?, step_index,
   step_text?, step_session_id?}`；响应只包含这一步的短回答和独立的
@@ -822,6 +829,8 @@ mathcoach/
   仍是本机进程，不能用于不可信的公网输入。本地个人使用可以保持开启
   （`RUN_PYTHON_ENABLED=1`）；部署到公网前应关闭，或换成容器 / WASM
   等隔离方案。
+- 整页多题会按题号分栏，但每道题使用独立会话：历史里会出现多条记录，
+  刷新页面只会恢复当前选中的那一题；多题结果暂不作为一个整体保存。
 - 快速模式不检索真题，因此答案下方不会出现“相关真题”卡片；详细模式
   才会展示。
 - 详细模式的证明题可能需要数分钟：Solver 单步超时 120 秒，总预算 300 秒。

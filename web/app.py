@@ -46,6 +46,7 @@ from tools import (
 )
 from tracing import TraceRecorder, new_trace_file
 from web.sessions import Session, SessionStore
+from web.question_split import QuestionSlice, split_questions
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -370,6 +371,21 @@ class AskRequest(BaseModel):
     mode: Literal["standard", "fast"] = Field(
         default="standard",
         description="fast：直接看答案；standard：完整讲解",
+    )
+
+
+class PaperAskRequest(BaseModel):
+    """整页多题：由后端按题号切分后逐题求解。"""
+
+    question: str = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_QUESTION_CHARS,
+        description="用户粘贴的整页试卷文本",
+    )
+    mode: Literal["standard", "fast"] = Field(
+        default="fast",
+        description="逐题求解使用的模式",
     )
 
 
@@ -1584,6 +1600,128 @@ def ask_stream(req: AskRequest):
             yield "data: " + json.dumps(
                 data, ensure_ascii=False, default=str
             ) + "\n\n"
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.post("/api/ask-paper-stream")
+def ask_paper_stream(req: PaperAskRequest):
+    """整页多题：识别题号后逐题求解，SSE 推送进度和每道题的结果。
+
+    每道题使用独立会话，避免前一题的上下文影响后一题；单题输入仍走
+    原来的 /api/ask 或 /api/ask-stream，行为不变。
+    """
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="题目不能为空。")
+    if not config.OPENAI_API_KEY.strip():
+        raise HTTPException(
+            status_code=503,
+            detail="服务端未配置 OPENAI_API_KEY，请在项目根目录 .env 中填写后重启。",
+        )
+
+    slices = split_questions(question)
+    if not slices:
+        # 前端只在检测到多题时调用这个接口；这里兜底成单题，避免调用方
+        # 因为启发式差异拿到一个空结果。
+        slices = [QuestionSlice(number=1, question=question)]
+
+    events: queue.Queue = queue.Queue()
+    base_request_id = uuid.uuid4().hex[:16]
+
+    def emit(payload: dict) -> None:
+        events.put(("event", payload))
+
+    def run() -> None:
+        done_parts: list[dict] = []
+        emit({"type": "start", "total": len(slices)})
+        try:
+            for index, item in enumerate(slices, start=1):
+                emit({
+                    "type": "part_start",
+                    "index": index,
+                    "total": len(slices),
+                    "number": item.number,
+                    "question": item.question,
+                })
+                part_request_id = f"{base_request_id}-{index}"
+                try:
+                    response = _ask_request(
+                        AskRequest(
+                            question=item.question,
+                            session_id=None,
+                            request_id=part_request_id,
+                            mode=req.mode,
+                        )
+                    )
+                    data = response.model_dump()
+                    data["number"] = item.number
+                    data["question"] = item.question
+                except HTTPException as exc:
+                    data = {
+                        "number": item.number,
+                        "question": item.question,
+                        "answer": "",
+                        "display_answer": "",
+                        "session_id": "",
+                        "error": str(exc.detail),
+                        "elapsed": 0.0,
+                        "tokens": 0,
+                        "cost": 0.0,
+                        "steps": [],
+                        "tools": [],
+                        "related_problems": [],
+                    }
+                except Exception as exc:  # 单题失败不拖垮整组
+                    data = {
+                        "number": item.number,
+                        "question": item.question,
+                        "answer": "",
+                        "display_answer": "",
+                        "session_id": "",
+                        "error": f"求解失败（{type(exc).__name__}: {exc}）",
+                        "elapsed": 0.0,
+                        "tokens": 0,
+                        "cost": 0.0,
+                        "steps": [],
+                        "tools": [],
+                        "related_problems": [],
+                    }
+                done_parts.append(data)
+                emit({
+                    "type": "part_done",
+                    "index": index,
+                    "total": len(slices),
+                    "part": data,
+                })
+            emit({
+                "type": "done",
+                "total": len(slices),
+                "parts": done_parts,
+                "elapsed": round(
+                    sum(float(item.get("elapsed") or 0) for item in done_parts), 2
+                ),
+                "tokens": sum(int(item.get("tokens") or 0) for item in done_parts),
+                "cost": round(sum(float(item.get("cost") or 0) for item in done_parts), 6),
+            })
+        finally:
+            events.put(("end", None))
+
+    threading.Thread(target=run, daemon=True).start()
+
+    async def stream():
+        while True:
+            kind, payload = await asyncio.to_thread(events.get)
+            if kind == "end":
+                break
+            yield "data: " + json.dumps(payload, ensure_ascii=False, default=str) + "\n\n"
 
     return StreamingResponse(
         stream(),

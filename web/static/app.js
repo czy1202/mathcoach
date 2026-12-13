@@ -2945,6 +2945,209 @@
     }
   }
 
+  function looksLikeMultiQuestion(text) {
+    const value = String(text || "");
+    const arabic = Array.from(
+      value.matchAll(/^[ \t]*(?:第\s*)?(\d{1,2})\s*[.、．)）]\s*/gm),
+      (match) => Number(match[1]),
+    );
+    if (
+      arabic.length >= 2
+      && arabic[0] === 1
+      && arabic.every((number, index) => index === 0 || number > arabic[index - 1])
+    ) {
+      return true;
+    }
+    const chinese = Array.from(
+      value.matchAll(/^[ \t]*([一二三四五六七八九十]{1,3})\s*[、.．]\s*(.*)$/gm),
+    ).filter((match) => {
+      const after = (match[2] || "").trim();
+      return after && !/^(填空题|选择题|解答题|计算题|证明题|应用题)/.test(after);
+    });
+    return chinese.length >= 2 && chinese[0][1] === "一";
+  }
+
+  async function submitPaperQuestions(question) {
+    const requestId = newRequestId();
+    const controller = new AbortController();
+    solveRequestId = requestId;
+    solveAbort = controller;
+
+    clearOcrStatus();
+    clearOcrDraft();
+    setBusy(true);
+    hideWelcome();
+    const userMessage = appendUser(question);
+    input.value = "";
+    resizeInput();
+
+    const pending = createPending();
+    const label = pending.querySelector(".thinking-text");
+    chat.appendChild(pending);
+    activeSolveNode = pending;
+    scrollToBottom();
+
+    let holder = pending;
+    let total = 0;
+    let finished = false;
+    try {
+      const response = await fetch("/api/ask-paper-stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ question, mode: "fast" }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(errorText(data.detail, response.status));
+      }
+      if (!response.body) throw new Error("浏览器不支持流式响应。");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let doneEvent = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let split;
+        while ((split = buffer.indexOf("\n\n")) >= 0) {
+          const chunk = buffer.slice(0, split);
+          buffer = buffer.slice(split + 2);
+          for (const line of chunk.split("\n")) {
+            if (!line.startsWith("data:")) continue;
+            let event;
+            try {
+              event = JSON.parse(line.slice(5).trim());
+            } catch (_) {
+              continue;
+            }
+            if (event.type === "start") {
+              total = Number(event.total || 0);
+              if (label) label.textContent = `检测到 ${total} 道题，正在逐题解答…`;
+            } else if (event.type === "part_start") {
+              if (label) {
+                label.textContent = `正在解答第 ${event.index}/${event.total} 题…`;
+              }
+            } else if (event.type === "part_done") {
+              if (label) {
+                label.textContent = `已完成 ${event.index}/${event.total} 题，继续下一题…`;
+              }
+            } else if (event.type === "done") {
+              doneEvent = event;
+              finished = true;
+            } else if (event.type === "error") {
+              throw new Error(event.message || "整页拆分求解失败。");
+            }
+          }
+        }
+      }
+
+      if (!finished || !doneEvent) {
+        throw new Error("连接结束，但没有收到完整结果。");
+      }
+      clearInterval(pending._timer);
+      const parts = Array.isArray(doneEvent.parts) ? doneEvent.parts : [];
+      if (!parts.length) throw new Error("没有识别到可解答的题目。");
+
+      if (parts.length === 1) {
+        const part = parts[0];
+        const message = createAssistantMessage(part);
+        applyAnswerCardPolicy(message, part.question);
+        holder.replaceWith(message);
+        if (part.session_id) {
+          sessionId = part.session_id;
+          rememberSession(sessionId);
+        }
+      } else {
+        const group = createPaperAnswerMessage(parts);
+        holder.replaceWith(group);
+        const first = parts.find((part) => part.session_id);
+        if (first) {
+          sessionId = first.session_id;
+          rememberSession(sessionId);
+        }
+      }
+      input.placeholder = "点击上方题号切换；继续追问会针对当前选中的题";
+      scrollToElement(userMessage);
+    } catch (err) {
+      clearInterval(pending._timer);
+      if (controller.signal.aborted) {
+        holder.replaceWith(createNoticeMessage("已停止生成。"));
+      } else {
+        holder.replaceWith(createErrorMessage(err.message || "整页求解失败。"));
+      }
+      scrollToElement(userMessage);
+    } finally {
+      if (solveAbort === controller) solveAbort = null;
+      if (solveRequestId === requestId) solveRequestId = "";
+      if (activeSolveNode === holder) activeSolveNode = null;
+      setBusy(false);
+      input.focus();
+    }
+  }
+
+  function createPaperAnswerMessage(parts) {
+    const article = document.createElement("article");
+    article.className = "message assistant multi-answer";
+    article.innerHTML = `
+      <div class="avatar">∑</div>
+      <div class="bubble">
+        <div class="multi-head">
+          <span class="multi-title">已识别 ${parts.length} 道题</span>
+          <span class="multi-hint">点击题号查看对应解答</span>
+        </div>
+        <div class="multi-tabs" role="tablist"></div>
+        <div class="multi-panes"></div>
+      </div>`;
+
+    const tabs = article.querySelector(".multi-tabs");
+    const panes = article.querySelector(".multi-panes");
+
+    const activate = (index) => {
+      tabs.querySelectorAll(".multi-tab").forEach((tab, tabIndex) => {
+        const selected = tabIndex === index;
+        tab.classList.toggle("active", selected);
+        tab.setAttribute("aria-selected", String(selected));
+      });
+      panes.querySelectorAll(".multi-pane").forEach((pane, paneIndex) => {
+        pane.hidden = paneIndex !== index;
+      });
+      const part = parts[index];
+      if (part && part.session_id) {
+        sessionId = part.session_id;
+        rememberSession(sessionId);
+      }
+      input.placeholder = `正在查看第 ${part?.number || index + 1} 题，可在输入框继续追问`;
+    };
+
+    parts.forEach((part, index) => {
+      const message = createAssistantMessage(part);
+      applyAnswerCardPolicy(message, part.question);
+      const bubble = message.querySelector(".bubble");
+      const pane = document.createElement("div");
+      pane.className = "multi-pane";
+      pane.hidden = index !== 0;
+      while (bubble.firstChild) pane.appendChild(bubble.firstChild);
+
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "multi-tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(index === 0));
+      tab.textContent = `第${part.number || index + 1}题`;
+      tab.title = String(part.question || "").slice(0, 80);
+      tab.addEventListener("click", () => activate(index));
+      tabs.appendChild(tab);
+      panes.appendChild(pane);
+    });
+
+    activate(0);
+    return article;
+  }
+
   async function submitQuestion() {
     const supplement = input.value.trim();
     // OCR 结果和输入框里的补充说明一起发送；没有图片时行为与以前一致。
@@ -2953,6 +3156,12 @@
       .join("\n\n");
     if (!question || busy || ocrBusy || ocrFixBusy) return;
     lastQuestionText = question;
+
+    // 整页多题：先按题号拆开逐题解答，单题仍走原来的路径。
+    if (looksLikeMultiQuestion(question)) {
+      await submitPaperQuestions(question);
+      return;
+    }
 
     // 默认先给快速答案；证明题自动转多 Agent，其他题可手动升级详细过程。
     if (isProofQuestion(question)) {
