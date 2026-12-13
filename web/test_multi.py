@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 import config
 import web.app as web_app
 from llm import StubClient
+from multi_agent import MultiAgentResult
 
 client = TestClient(web_app.app)
 
@@ -77,3 +78,45 @@ def test_multi_stream_with_stub(monkeypatch, tmp_path):
     # 最终回答写入会话，步骤追问依赖这两个字段
     assert final["session_id"]
     assert final["turn_id"]
+
+
+def test_multi_passes_session_history_to_orchestrator(monkeypatch, tmp_path):
+    """手动追问后点详细过程，必须把会话历史交给多 Agent。"""
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(web_app, "get_client", lambda: StubClient())
+    monkeypatch.setattr(web_app, "get_fast_client", lambda: StubClient())
+    monkeypatch.setattr(web_app, "TRACE_DIR", tmp_path)
+
+    first = client.post(
+        "/api/ask",
+        json={"question": "原题：求 1+1", "mode": "fast"},
+    )
+    assert first.status_code == 200
+    session_id = first.json()["session_id"]
+
+    captured: dict = {}
+
+    class FakeOrchestrator:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def run(self, question, cancel_event=None, history=None):
+            captured["question"] = question
+            captured["history"] = history
+            return MultiAgentResult(answer="详细解答", elapsed=0.01)
+
+    monkeypatch.setattr(web_app, "Orchestrator", FakeOrchestrator)
+    with client.stream(
+        "POST",
+        "/api/ask-multi",
+        json={"question": "为什么答案和之前不一样", "session_id": session_id},
+    ) as response:
+        assert response.status_code == 200
+        text = "".join(response.iter_text())
+
+    assert text
+    assert captured["history"]
+    assert any(
+        "原题：求 1+1" in str(message.get("content", ""))
+        for message in captured["history"]
+    )
