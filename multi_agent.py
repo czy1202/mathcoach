@@ -322,8 +322,9 @@ def format_question_with_history(question: str, history=None) -> str:
     if not history:
         return question
     lines = [
-        "以下是同一会话之前的对话。请结合这些内容理解当前追问；",
-        "已经给出的题目条件和结论不要重复索要。",
+        "以下是同一会话之前的对话。本次会话围绕同一道题展开；",
+        "用户后续说的“这道题”“第 N 题”“刚才那题”通常指历史中的原始题目，",
+        "已经给出的题目条件和结论不要重复索要，也不要因为追问没有重复题干就判定信息不全。",
         "",
     ]
     for message in history:

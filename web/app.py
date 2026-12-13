@@ -1680,7 +1680,7 @@ def ask_paper_stream(req: PaperAskRequest):
         try:
             response = _ask_request(
                 AskRequest(
-                    question=item.question,
+                    question=f"第 {item.number} 题：{item.question}",
                     session_id=None,
                     request_id=part_request_id,
                     mode=req.mode,

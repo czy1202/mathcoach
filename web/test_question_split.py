@@ -90,6 +90,8 @@ def test_ask_paper_stream(monkeypatch):
     assert done["total"] == 2
     assert [part["number"] for part in done["parts"]] == [1, 2]
     assert len(calls) == 2
+    assert calls[0][0].startswith("第 1 题：")
+    assert calls[1][0].startswith("第 2 题：")
     assert all(mode == "fast" for _, mode in calls)
 
 
