@@ -7,7 +7,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-496%20passed-brightgreen)](#)
+[![Tests](https://img.shields.io/badge/tests-497%20passed-brightgreen)](#)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/czy1202/mathcoach/releases/tag/v1.0.0)
 
 ![mathcoach 首页](docs/screens/home.png)
@@ -144,6 +144,7 @@ python -m web.app
 
 - 题号支持 `1.`、`2、`、`一、`、`二、` 等写法
 - 「一、填空题」「二、选择题」这类栏目名不会被当成一道题
+- 一次最多识别 20 道题，避免误粘贴超长列表时打出过多请求
 - 最多两题并行求解，5 题的总等待时间约为串行的一半
 - 完成一题就先显示一题，不用等整张卷子跑完
 - 整页多题默认逐题使用快速模式，避免一张卷子等待太久
@@ -178,7 +179,7 @@ python -m eval.run_eval --real              # 真实模型跑 34 题评测
 python -m eval.run_eval --real --verify     # 再加独立复核 + 重解
 python -m eval.trace_report traces/eval-xxxx.jsonl
 python -m eval.ocr_eval --sections fill,choice,solve
-pytest                                      # 496 个测试
+pytest                                      # 497 个测试
 ```
 
 ## Web 版（本地）

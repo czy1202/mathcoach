@@ -55,6 +55,7 @@ STATIC_DIR = BASE_DIR / "static"
 TRACE_DIR = BASE_DIR.parent / "traces"
 
 MAX_QUESTION_CHARS = 5000
+MAX_PAPER_PARTS = 20       # 防止误把超长列表当整卷，一次打出过多模型请求
 MAX_CONCURRENT = 2          # 本地演示，同时最多跑两道题，避免并发烧额度
 
 # 桌面版首次启动：由 launcher 生成一次性令牌，设置页用它提交 Key / 退出服务。
@@ -1635,6 +1636,11 @@ def ask_paper_stream(req: PaperAskRequest):
         )
 
     slices = split_questions(question)
+    if len(slices) > MAX_PAPER_PARTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"一次最多识别 {MAX_PAPER_PARTS} 道题，请分批发送。",
+        )
     if not slices:
         # 前端只在检测到多题时调用这个接口；这里兜底成单题，避免调用方
         # 因为启发式差异拿到一个空结果。

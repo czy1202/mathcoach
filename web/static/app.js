@@ -2997,7 +2997,6 @@
     let total = 0;
     let finished = false;
     let shell = null;
-    let activeChosen = false;
     try {
       const response = await fetch("/api/ask-paper-stream", {
         method: "POST",
@@ -3055,10 +3054,6 @@
             } else if (event.type === "part_done") {
               if (shell) {
                 shell.setPart(event.index, event.part);
-                if (!activeChosen) {
-                  shell.activate(event.index - 1);
-                  activeChosen = true;
-                }
               } else if (label) {
                 label.textContent = `已完成 ${event.index}/${event.total} 题，继续下一题…`;
               }
@@ -3089,18 +3084,20 @@
         } else {
           holder.replaceWith(createPaperAnswerMessage(parts));
         }
+        const first = parts.find((part) => part.session_id);
+        if (first) {
+          sessionId = first.session_id;
+          rememberSession(sessionId);
+        }
+        input.placeholder = "点击上方题号切换；继续追问会针对当前选中的题";
       } else {
         parts.forEach((part, index) => {
           if (!shell.hasPart(index + 1)) shell.setPart(index + 1, part);
         });
         shell.finish();
+        // 不要在这里重置 sessionId：用户可能已经切到别的题号，
+        // 选中哪一题，后续追问就应该落到那一题的会话。
       }
-      const first = parts.find((part) => part.session_id);
-      if (first) {
-        sessionId = first.session_id;
-        rememberSession(sessionId);
-      }
-      input.placeholder = "点击上方题号切换；继续追问会针对当前选中的题";
       if (holder.offsetParent) scrollToElement(userMessage);
     } catch (err) {
       clearInterval(pending._timer);
@@ -3182,9 +3179,12 @@
       const bubble = message.querySelector(".bubble");
       while (bubble.firstChild) pane.appendChild(bubble.firstChild);
       pane.hidden = index - 1 !== activeIndex;
-      if (index - 1 === activeIndex && part.session_id) {
-        sessionId = part.session_id;
-        rememberSession(sessionId);
+      if (index - 1 === activeIndex) {
+        input.placeholder = `正在查看第 ${part.number || index} 题，可在输入框继续追问`;
+        if (part.session_id) {
+          sessionId = part.session_id;
+          rememberSession(sessionId);
+        }
       }
     };
 
@@ -3193,6 +3193,7 @@
       if (title) title.textContent = `已识别 ${items.length} 道题`;
       const hint = article.querySelector(".multi-hint");
       if (hint) hint.textContent = "点击题号查看对应解答";
+      activate(activeIndex);
     };
 
     items.forEach((item, index) => {

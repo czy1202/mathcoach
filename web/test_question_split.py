@@ -4,6 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
+import config
 import web.app as web_app
 from web.question_split import split_questions
 
@@ -116,3 +117,12 @@ def test_ask_paper_stream_shares_cancel_event(monkeypatch):
     assert len(events) == 2
     assert events[0] is not None
     assert events[0] is events[1]
+
+
+def test_ask_paper_stream_rejects_too_many_questions(monkeypatch):
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "sk-test")
+    client = TestClient(web_app.app)
+    text = "\n".join(f"{i}. 第 {i} 道题的内容。" for i in range(1, 22))
+    response = client.post("/api/ask-paper-stream", json={"question": text})
+    assert response.status_code == 400
+    assert "最多识别" in response.json()["detail"]
