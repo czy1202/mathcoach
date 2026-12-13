@@ -801,7 +801,7 @@
     if (card) card.hidden = true;
   }
 
-  function addFastActions(message, question, data) {
+  function addFastActions(message, question, data, anchor = null) {
     const bubble = message.querySelector(".bubble");
     if (!bubble || bubble.querySelector(".fast-actions")) return;
 
@@ -825,7 +825,7 @@
       upgrade.textContent = "详细过程生成中…";
       await submitMultiQuestion(question, {
         appendUser: false,
-        after: message,
+        after: anchor || message,
       });
       upgrade.textContent = "已生成详细过程";
     });
@@ -2995,7 +2995,11 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({ question, mode: "fast" }),
+        body: JSON.stringify({
+          question,
+          mode: "fast",
+          request_id: requestId,
+        }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -3130,6 +3134,7 @@
       const pane = document.createElement("div");
       pane.className = "multi-pane";
       pane.hidden = index !== 0;
+      addFastActions(message, part.question, part, pane);
       while (bubble.firstChild) pane.appendChild(bubble.firstChild);
 
       const tab = document.createElement("button");

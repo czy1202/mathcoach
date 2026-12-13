@@ -7,7 +7,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-492%20passed-brightgreen)](#)
+[![Tests](https://img.shields.io/badge/tests-493%20passed-brightgreen)](#)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/czy1202/mathcoach/releases/tag/v1.0.0)
 
 ![mathcoach 首页](docs/screens/home.png)
@@ -127,6 +127,26 @@ python -m web.app
 | 设置 | 顶栏「设置」→ 修改 Key / 模型 / Base URL、切换深色模式 |
 | 反馈 | 首页「遇到问题？提交反馈」→ 邮件或 GitHub Issue |
 
+### 一张卷子怎么用（整页多题）
+
+如果一次粘贴多道题，mathcoach 会先识别题号，再逐题解答：
+
+```text
+1. 把整张卷子（或 OCR 识别出的整页文本）粘贴进输入框
+2. 正常发送
+3. 识别完成后会出现「第1题 / 第2题 / 第3题」标签
+4. 点击题号，只查看对应题目的解答
+```
+
+![整页多题分栏](docs/screens/multi.png)
+
+注意：
+
+- 题号支持 `1.`、`2、`、`一、`、`二、` 等写法
+- 「一、填空题」「二、选择题」这类栏目名不会被当成一道题
+- 整页多题默认逐题使用快速模式，避免一张卷子等待太久
+- 每道题使用独立会话，历史中会出现多条记录
+
 ### 查看真题与官方答案
 
 ![查看真题](docs/screens/papers.png)
@@ -155,7 +175,7 @@ python -m eval.run_eval --real              # 真实模型跑 34 题评测
 python -m eval.run_eval --real --verify     # 再加独立复核 + 重解
 python -m eval.trace_report traces/eval-xxxx.jsonl
 python -m eval.ocr_eval --sections fill,choice,solve
-pytest                                      # 492 个测试
+pytest                                      # 493 个测试
 ```
 
 ## Web 版（本地）

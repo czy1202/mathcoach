@@ -61,7 +61,7 @@ def test_page_footer_is_removed():
 def test_ask_paper_stream(monkeypatch):
     calls = []
 
-    def fake_ask(req, on_token=None):
+    def fake_ask(req, on_token=None, cancel_event=None):
         calls.append((req.question, req.mode))
         return web_app.AskResponse(
             answer=f"答案：{req.question[:4]}",
@@ -88,3 +88,29 @@ def test_ask_paper_stream(monkeypatch):
     assert [part["number"] for part in done["parts"]] == [1, 2]
     assert len(calls) == 2
     assert all(mode == "fast" for _, mode in calls)
+
+
+def test_ask_paper_stream_shares_cancel_event(monkeypatch):
+    events = []
+
+    def fake_ask(req, on_token=None, cancel_event=None):
+        events.append(cancel_event)
+        return web_app.AskResponse(
+            answer="ok",
+            display_answer="ok",
+            session_id=f"c{len(events)}",
+        )
+
+    monkeypatch.setattr(web_app, "_ask_request", fake_ask)
+    client = TestClient(web_app.app)
+    response = client.post(
+        "/api/ask-paper-stream",
+        json={
+            "question": "1. 第一道题内容。\n2. 第二道题内容。",
+            "request_id": "group-cancel-test",
+        },
+    )
+    assert response.status_code == 200
+    assert len(events) == 2
+    assert events[0] is not None
+    assert events[0] is events[1]

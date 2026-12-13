@@ -387,6 +387,12 @@ class PaperAskRequest(BaseModel):
         default="fast",
         description="逐题求解使用的模式",
     )
+    request_id: str | None = Field(
+        default=None,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9_-]+$",
+        description="客户端生成的一次性请求 id，用于停止整组求解",
+    )
 
 
 class CancelRequest(BaseModel):
@@ -1635,6 +1641,7 @@ def ask_paper_stream(req: PaperAskRequest):
 
     events: queue.Queue = queue.Queue()
     base_request_id = uuid.uuid4().hex[:16]
+    group_cancel = register_cancel(req.request_id)
 
     def emit(payload: dict) -> None:
         events.put(("event", payload))
@@ -1644,6 +1651,8 @@ def ask_paper_stream(req: PaperAskRequest):
         emit({"type": "start", "total": len(slices)})
         try:
             for index, item in enumerate(slices, start=1):
+                if group_cancel is not None and group_cancel.is_set():
+                    break
                 emit({
                     "type": "part_start",
                     "index": index,
@@ -1659,7 +1668,8 @@ def ask_paper_stream(req: PaperAskRequest):
                             session_id=None,
                             request_id=part_request_id,
                             mode=req.mode,
-                        )
+                        ),
+                        cancel_event=group_cancel,
                     )
                     data = response.model_dump()
                     data["number"] = item.number
@@ -1712,6 +1722,7 @@ def ask_paper_stream(req: PaperAskRequest):
                 "cost": round(sum(float(item.get("cost") or 0) for item in done_parts), 6),
             })
         finally:
+            drop_cancel(req.request_id, group_cancel)
             events.put(("end", None))
 
     threading.Thread(target=run, daemon=True).start()
@@ -1733,7 +1744,11 @@ def ask_paper_stream(req: PaperAskRequest):
     )
 
 
-def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
+def _ask_request(
+    req: AskRequest,
+    on_token=None,
+    cancel_event: threading.Event | None = None,
+) -> AskResponse:
     """求解一道题，或在已有会话里追问。"""
     question = req.question.strip()
     if not question:
@@ -1749,7 +1764,7 @@ def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
         raise HTTPException(status_code=429, detail="当前有题目正在求解，请稍后再试。")
 
     session: Session | None = None
-    cancel_event: threading.Event | None = None
+    owns_cancel = cancel_event is None
     request_key = req.request_id or uuid.uuid4().hex
     try:
         session = SESSIONS.get_or_create(req.session_id)
@@ -1773,7 +1788,8 @@ def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
         finally:
             session.lock.release()
 
-        cancel_event = register_cancel(req.request_id, owner=session)
+        if cancel_event is None:
+            cancel_event = register_cancel(req.request_id, owner=session)
 
         trace_path = new_trace_file(TRACE_DIR, prefix="web")
         tracer = TraceRecorder(
@@ -1896,7 +1912,8 @@ def _ask_request(req: AskRequest, on_token=None) -> AskResponse:
         if session is not None:
             with session.lock:
                 SESSIONS.end_request(session, request_key)
-        drop_cancel(req.request_id, cancel_event)
+        if owns_cancel:
+            drop_cancel(req.request_id, cancel_event)
         _slots.release()
 
 
