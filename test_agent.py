@@ -288,3 +288,30 @@ def test_stream_callback_falls_back_without_chat_stream():
 
     assert answer == "最终答案：1/2"
     assert chunks == []
+
+
+class LoopingToolClient:
+    """前几次一直调用工具，最后强制收尾时返回文字。"""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.final_tools = "unset"
+
+    def chat(self, messages, tools=None):
+        self.calls += 1
+        if tools:
+            return LLMResponse(tool_calls=[ToolCall(
+                name="verify_with_sympy",
+                args={"expr_a": "1+1", "expr_b": "2"},
+                id=f"call_{self.calls}",
+            )])
+        self.final_tools = tools
+        return LLMResponse(content="最终答案：42")
+
+
+def test_max_steps_forces_a_text_answer_without_tools():
+    client = LoopingToolClient()
+    answer = Agent(client=client, max_steps=2).run("一道需要反复验证的题")
+    assert answer == "最终答案：42"
+    assert client.calls == 3
+    assert client.final_tools is None

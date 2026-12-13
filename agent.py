@@ -396,6 +396,44 @@ class Agent:
 
             # continue：带着工具结果进入下一轮，再问模型
 
+        # 工具调用到了上限，但模型往往已经算出中间结果，只是还没收尾。
+        # 强制再问一次、不给工具：让它基于已有结果直接写最终答案，避免
+        # 把“步数用完”误报成一道无解的题。
+        if cancel_event is not None and cancel_event.is_set():
+            return self._cancelled(trace, self.max_steps)
+        messages.append({
+            "role": "user",
+            "content": (
+                "已达到工具调用步数上限。请不要再调用任何工具，"
+                "直接根据上面的已有结果给出最终答案；"
+                "最后一行写成：最终答案：<答案>。"
+                "如果确实缺少关键条件，请明确说明缺少什么。"
+            ),
+        })
+        self._emit(trace, "force_final", step=self.max_steps + 1)
+        try:
+            resp = self._chat_without_tools(messages)
+        except Exception as exc:
+            message = (
+                f"错误：已达到最大步数 {self.max_steps}，"
+                f"强制收尾时模型调用失败（{type(exc).__name__}: {exc}）。"
+            )
+            self._emit(trace, "error", step=self.max_steps, kind="max_steps", message=message)
+            return message
+
+        self._emit(
+            trace,
+            "llm",
+            step=self.max_steps + 1,
+            elapsed=0,
+            content=resp.content,
+            tool_calls=[],
+            usage=self._usage_dict(resp),
+        )
+        if resp.content.strip():
+            self._emit(trace, "final", step=self.max_steps + 1, content=resp.content, forced=True)
+            return resp.content
+
         message = (
             f"错误：已达到最大步数 {self.max_steps}，"
             "模型仍未给出最终答案，已停止。"
@@ -493,6 +531,15 @@ class Agent:
             return future.result(timeout=self.step_timeout)
         finally:
             # 不等待线程结束，避免超时后主线程继续被阻塞
+            executor.shutdown(wait=False, cancel_futures=True)
+
+    def _chat_without_tools(self, messages: list[dict]) -> LLMResponse:
+        """强制收尾：不提供工具，确保模型这次只能输出文字。"""
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(self.client.chat, messages, None)
+        try:
+            return future.result(timeout=self.step_timeout)
+        finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
 
