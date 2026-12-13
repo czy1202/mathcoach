@@ -160,6 +160,25 @@ def main(argv: list[str] | None = None) -> int:
         "MATHCOACH_NO_BROWSER"
     ) == "1"
 
+    # PyInstaller 子进程模式：只执行沙箱脚本，不启动服务、不打开浏览器。
+    if "--run-python" in args:
+        index = args.index("--run-python")
+        if index + 1 >= len(args):
+            print("缺少脚本路径。", file=sys.stderr)
+            return 2
+        import runpy
+
+        try:
+            runpy.run_path(args[index + 1], run_name="__main__")
+        except SystemExit:
+            raise
+        except Exception:
+            import traceback
+
+            traceback.print_exc()
+            return 1
+        return 0
+
     _setup_console()
     os.chdir(app_dir())
 

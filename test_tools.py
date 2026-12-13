@@ -7,7 +7,7 @@
 import pytest
 
 import config
-from tools import TOOLS, run_python, run_tool, verify_with_sympy
+from tools import TOOLS, _python_command, run_python, run_tool, verify_with_sympy
 
 
 # ---------- verify_with_sympy：等价（应返回 True）----------
@@ -273,3 +273,14 @@ def test_run_python_allows_writes_in_workdir():
 
     assert "ok" in result
     assert "[退出码] 0" in result
+
+
+def test_python_command_uses_launcher_in_frozen_mode(monkeypatch, tmp_path):
+    import sys
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    script = tmp_path / "main.py"
+    command = _python_command(script)
+    assert command[0] == sys.executable
+    assert command[1] == "--run-python"
+    assert command[2] == str(script)

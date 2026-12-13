@@ -285,6 +285,18 @@ def _truncate(text: str, limit: int) -> str:
     return text[:limit] + f"\n...（输出已截断，原长 {len(text)} 字符）"
 
 
+def _python_command(script: Path) -> list[str]:
+    """返回执行沙箱脚本的命令。
+
+    PyInstaller 打包后 ``sys.executable`` 是 mathcoach.exe，不是 Python
+    解释器；直接带 ``-I`` 启动会再次运行桌面启动器并打开浏览器窗口。
+    因此打包版走 launcher 的 ``--run-python`` 单脚本模式。
+    """
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--run-python", str(script)]
+    return [sys.executable, "-I", "-X", "utf8", str(script)]
+
+
 def run_python(
     code: Any,
     timeout: float | None = None,
@@ -325,15 +337,16 @@ def run_python(
 
     popen_kwargs: dict[str, Any] = {}
     if os.name == "nt":
-        popen_kwargs["creationflags"] = getattr(
-            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        popen_kwargs["creationflags"] = (
+            getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         )
     else:
         popen_kwargs["start_new_session"] = True
 
     try:
         proc = subprocess.Popen(
-            [sys.executable, "-I", "-X", "utf8", str(script)],
+            _python_command(script),
             cwd=str(tmpdir),
             env=_sandbox_env(tmpdir),
             stdout=subprocess.PIPE,
