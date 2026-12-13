@@ -317,6 +317,25 @@ class MultiAgentResult:
         return event
 
 
+def format_question_with_history(question: str, history=None) -> str:
+    """把同一会话的上下文接到当前问题前，供多 Agent 理解追问。"""
+    if not history:
+        return question
+    lines = [
+        "以下是同一会话之前的对话。请结合这些内容理解当前追问；",
+        "已经给出的题目条件和结论不要重复索要。",
+        "",
+    ]
+    for message in history:
+        role = "用户" if message.get("role") == "user" else "助手"
+        content = str(message.get("content") or "").strip()
+        if content:
+            lines.append(f"{role}：{content}")
+    lines.append("")
+    lines.append(f"当前追问：{question}")
+    return "\n".join(lines)
+
+
 class Orchestrator:
     """确定性状态机：PLANNING → SOLVING → VERIFYING → REVISING → DONE。"""
 
@@ -372,9 +391,10 @@ class Orchestrator:
         self._event("final", **result.to_event())
         return result
 
-    def run(self, question: str, cancel_event=None) -> MultiAgentResult:
+    def run(self, question: str, cancel_event=None, history=None) -> MultiAgentResult:
         started = time.perf_counter()
         revisions = 0
+        context = format_question_with_history(question, history)
 
         if self._was_cancelled(cancel_event):
             return self._cancelled_result(started)
@@ -394,7 +414,7 @@ class Orchestrator:
             )
         else:
             self._stage("planner", "running", "正在判断题型和解题策略")
-            plan = self.planner.plan(question)
+            plan = self.planner.plan(context)
             if plan.missing_info:
                 detail = "；".join(plan.missing_info)
                 self._stage("planner", "refused", f"题干信息不全：{detail}")
@@ -421,7 +441,7 @@ class Orchestrator:
         self._stage("solver", "running", "正在按计划解题")
         try:
             draft = self.solver.solve(
-                question,
+                context,
                 plan,
                 on_token=self._token_cb("solver"),
                 cancel_event=cancel_event,
@@ -451,7 +471,7 @@ class Orchestrator:
                 break
             self._stage("verifier", "running", "正在独立复核")
             try:
-                review = self.verifier.review(question, draft)
+                review = self.verifier.review(context, draft)
             except Exception as exc:
                 review = Review(
                     verdict=Verdict.UNCERTAIN,
@@ -476,7 +496,7 @@ class Orchestrator:
             self._stage("revision", "running", "正在按复核意见定向重解")
             try:
                 draft = self.solver.revise(
-                    question, plan, draft, review,
+                    context, plan, draft, review,
                     on_token=self._token_cb("revision"),
                     cancel_event=cancel_event,
                 )

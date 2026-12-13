@@ -1,7 +1,7 @@
 """多 Agent 状态机测试，全部使用假角色，不访问网络。"""
 
 from contracts import Budget, Draft, Plan, Review
-from multi_agent import Orchestrator
+from multi_agent import Orchestrator, format_question_with_history
 from schemas import Verdict
 
 
@@ -28,10 +28,12 @@ class FakeSolver:
     def __init__(self, drafts: list[Draft]) -> None:
         self.drafts = list(drafts)
         self.solve_calls = 0
+        self.questions: list[str] = []
         self.revise_calls = 0
 
     def solve(self, question: str, plan: Plan, on_token=None, cancel_event=None) -> Draft:
         self.solve_calls += 1
+        self.questions.append(question)
         return self.drafts.pop(0)
 
     def revise(
@@ -244,3 +246,23 @@ def test_cancel_before_start_skips_all_stages():
     assert solver.solve_calls == 0
     final = next(event for event in events if event.get("type") == "final")
     assert final["error"] == CANCELLED_MESSAGE
+
+
+def test_history_is_passed_to_planner_solver_and_verifier():
+    planner = FakePlanner(_plan())
+    solver = FakeSolver([_draft("1/2")])
+    verifier = FakeVerifier([Review(verdict=Verdict.PASS)])
+    history = [
+        {"role": "user", "content": "原题：求极限"},
+        {"role": "assistant", "content": "第一次答案是 1"},
+    ]
+    Orchestrator(planner, solver, verifier).run(
+        "为什么两个答案不一样", history=history
+    )
+    assert "原题：求极限" in solver.questions[0]
+    assert "当前追问：为什么两个答案不一样" in solver.questions[0]
+    assert "原题：求极限" in verifier.calls[0][0]
+
+
+def test_format_question_without_history_is_unchanged():
+    assert format_question_with_history("求 1+1") == "求 1+1"

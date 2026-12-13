@@ -7,7 +7,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-493%20passed-brightgreen)](#)
+[![Tests](https://img.shields.io/badge/tests-495%20passed-brightgreen)](#)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/czy1202/mathcoach/releases/tag/v1.0.0)
 
 ![mathcoach 首页](docs/screens/home.png)
@@ -178,7 +178,7 @@ python -m eval.run_eval --real              # 真实模型跑 34 题评测
 python -m eval.run_eval --real --verify     # 再加独立复核 + 重解
 python -m eval.trace_report traces/eval-xxxx.jsonl
 python -m eval.ocr_eval --sections fill,choice,solve
-pytest                                      # 493 个测试
+pytest                                      # 495 个测试
 ```
 
 ## Web 版（本地）

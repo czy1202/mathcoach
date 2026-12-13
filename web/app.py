@@ -2037,7 +2037,9 @@ def ask_multi(req: MultiAskRequest):
     def run() -> None:
         result = None
         try:
-            result = orchestrator.run(question, cancel_event=cancel_event)
+            result = orchestrator.run(
+                question, cancel_event=cancel_event, history=history
+            )
             turn_id = None
             with session.lock:
                 still_owner = SESSIONS.end_request(session, request_key)
