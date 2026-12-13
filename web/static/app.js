@@ -2996,6 +2996,8 @@
     let holder = pending;
     let total = 0;
     let finished = false;
+    let shell = null;
+    let activeChosen = false;
     try {
       const response = await fetch("/api/ask-paper-stream", {
         method: "POST",
@@ -3036,13 +3038,28 @@
             }
             if (event.type === "start") {
               total = Number(event.total || 0);
-              if (label) label.textContent = `检测到 ${total} 道题，正在逐题解答…`;
+              if (Array.isArray(event.items) && event.items.length) {
+                shell = createPaperShell(event.items);
+                holder.replaceWith(shell.article);
+                holder = shell.article;
+                activeSolveNode = holder;
+              } else if (label) {
+                label.textContent = `检测到 ${total} 道题，正在逐题解答…`;
+              }
             } else if (event.type === "part_start") {
-              if (label) {
+              if (shell) {
+                shell.setPending(event.index, `正在解答第 ${event.index}/${event.total} 题…`);
+              } else if (label) {
                 label.textContent = `正在解答第 ${event.index}/${event.total} 题…`;
               }
             } else if (event.type === "part_done") {
-              if (label) {
+              if (shell) {
+                shell.setPart(event.index, event.part);
+                if (!activeChosen) {
+                  shell.activate(event.index - 1);
+                  activeChosen = true;
+                }
+              } else if (label) {
                 label.textContent = `已完成 ${event.index}/${event.total} 题，继续下一题…`;
               }
             } else if (event.type === "done") {
@@ -3062,26 +3079,29 @@
       const parts = Array.isArray(doneEvent.parts) ? doneEvent.parts : [];
       if (!parts.length) throw new Error("没有识别到可解答的题目。");
 
-      if (parts.length === 1) {
-        const part = parts[0];
-        const message = createAssistantMessage(part);
-        applyAnswerCardPolicy(message, part.question);
-        holder.replaceWith(message);
-        if (part.session_id) {
-          sessionId = part.session_id;
-          rememberSession(sessionId);
+      if (!shell) {
+        // 兼容没有 start.items 的旧服务端：等全部完成再一次性渲染。
+        if (parts.length === 1) {
+          const part = parts[0];
+          const message = createAssistantMessage(part);
+          applyAnswerCardPolicy(message, part.question);
+          holder.replaceWith(message);
+        } else {
+          holder.replaceWith(createPaperAnswerMessage(parts));
         }
       } else {
-        const group = createPaperAnswerMessage(parts);
-        holder.replaceWith(group);
-        const first = parts.find((part) => part.session_id);
-        if (first) {
-          sessionId = first.session_id;
-          rememberSession(sessionId);
-        }
+        parts.forEach((part, index) => {
+          if (!shell.hasPart(index + 1)) shell.setPart(index + 1, part);
+        });
+        shell.finish();
+      }
+      const first = parts.find((part) => part.session_id);
+      if (first) {
+        sessionId = first.session_id;
+        rememberSession(sessionId);
       }
       input.placeholder = "点击上方题号切换；继续追问会针对当前选中的题";
-      scrollToElement(userMessage);
+      if (holder.offsetParent) scrollToElement(userMessage);
     } catch (err) {
       clearInterval(pending._timer);
       if (controller.signal.aborted) {
@@ -3099,15 +3119,15 @@
     }
   }
 
-  function createPaperAnswerMessage(parts) {
+  function createPaperShell(items) {
     const article = document.createElement("article");
     article.className = "message assistant multi-answer";
     article.innerHTML = `
       <div class="avatar">∑</div>
       <div class="bubble">
         <div class="multi-head">
-          <span class="multi-title">已识别 ${parts.length} 道题</span>
-          <span class="multi-hint">点击题号查看对应解答</span>
+          <span class="multi-title">已识别 ${items.length} 道题</span>
+          <span class="multi-hint">完成一道显示一道，点击题号切换</span>
         </div>
         <div class="multi-tabs" role="tablist"></div>
         <div class="multi-panes"></div>
@@ -3115,8 +3135,12 @@
 
     const tabs = article.querySelector(".multi-tabs");
     const panes = article.querySelector(".multi-panes");
+    const parts = new Array(items.length).fill(null);
+    let activeIndex = 0;
 
     const activate = (index) => {
+      if (index < 0 || index >= items.length) return;
+      activeIndex = index;
       tabs.querySelectorAll(".multi-tab").forEach((tab, tabIndex) => {
         const selected = tabIndex === index;
         tab.classList.toggle("active", selected);
@@ -3130,33 +3154,87 @@
         sessionId = part.session_id;
         rememberSession(sessionId);
       }
-      input.placeholder = `正在查看第 ${part?.number || index + 1} 题，可在输入框继续追问`;
+      input.placeholder = part
+        ? `正在查看第 ${part.number || index + 1} 题，可在输入框继续追问`
+        : `第 ${items[index].number || index + 1} 题正在解答，完成后自动显示`;
     };
 
-    parts.forEach((part, index) => {
+    const setPending = (index, text) => {
+      const pane = panes.children[index - 1];
+      if (!pane || parts[index - 1]) return;
+      let box = pane.querySelector(".multi-pending");
+      if (!box) {
+        pane.innerHTML = '<div class="multi-pending"><span class="spinner"></span><span></span></div>';
+        box = pane.querySelector(".multi-pending");
+      }
+      const label = box.querySelector("span:last-child");
+      if (label) label.textContent = text;
+    };
+
+    const setPart = (index, part) => {
+      const pane = panes.children[index - 1];
+      if (!pane) return;
+      parts[index - 1] = part;
+      pane.replaceChildren();
       const message = createAssistantMessage(part);
       applyAnswerCardPolicy(message, part.question);
-      const bubble = message.querySelector(".bubble");
-      const pane = document.createElement("div");
-      pane.className = "multi-pane";
-      pane.hidden = index !== 0;
       addFastActions(message, part.question, part, pane);
+      const bubble = message.querySelector(".bubble");
       while (bubble.firstChild) pane.appendChild(bubble.firstChild);
+      pane.hidden = index - 1 !== activeIndex;
+      if (index - 1 === activeIndex && part.session_id) {
+        sessionId = part.session_id;
+        rememberSession(sessionId);
+      }
+    };
 
+    const finish = () => {
+      const title = article.querySelector(".multi-title");
+      if (title) title.textContent = `已识别 ${items.length} 道题`;
+      const hint = article.querySelector(".multi-hint");
+      if (hint) hint.textContent = "点击题号查看对应解答";
+    };
+
+    items.forEach((item, index) => {
       const tab = document.createElement("button");
       tab.type = "button";
       tab.className = "multi-tab";
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", String(index === 0));
-      tab.textContent = `第${part.number || index + 1}题`;
-      tab.title = String(part.question || "").slice(0, 80);
+      tab.textContent = `第${item.number || index + 1}题`;
+      tab.title = String(item.question || "").slice(0, 80);
       tab.addEventListener("click", () => activate(index));
       tabs.appendChild(tab);
+
+      const pane = document.createElement("div");
+      pane.className = "multi-pane";
+      pane.hidden = index !== 0;
+      pane.innerHTML = '<div class="multi-pending"><span class="spinner"></span><span>等待解答…</span></div>';
       panes.appendChild(pane);
     });
 
     activate(0);
-    return article;
+    return {
+      article,
+      activate,
+      setPending,
+      setPart,
+      finish,
+      hasPart: (index) => Boolean(parts[index - 1]),
+    };
+  }
+
+  function createPaperAnswerMessage(parts) {
+    const shell = createPaperShell(
+      parts.map((part, index) => ({
+        index: index + 1,
+        number: part.number || index + 1,
+        question: part.question || "",
+      })),
+    );
+    parts.forEach((part, index) => shell.setPart(index + 1, part));
+    shell.finish();
+    return shell.article;
   }
 
   async function submitQuestion() {

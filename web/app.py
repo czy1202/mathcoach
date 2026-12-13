@@ -13,6 +13,7 @@
 
 import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import httpx
 import os
 import queue
@@ -1646,80 +1647,115 @@ def ask_paper_stream(req: PaperAskRequest):
     def emit(payload: dict) -> None:
         events.put(("event", payload))
 
-    def run() -> None:
-        done_parts: list[dict] = []
-        emit({"type": "start", "total": len(slices)})
+    def solve_one(index: int, item: QuestionSlice) -> tuple[int, dict]:
+        if group_cancel is not None and group_cancel.is_set():
+            return index, {
+                "number": item.number,
+                "question": item.question,
+                "answer": "",
+                "display_answer": "",
+                "session_id": "",
+                "error": "已停止生成。",
+                "elapsed": 0.0,
+                "tokens": 0,
+                "cost": 0.0,
+                "steps": [],
+                "tools": [],
+                "related_problems": [],
+            }
+        emit({
+            "type": "part_start",
+            "index": index,
+            "total": len(slices),
+            "number": item.number,
+            "question": item.question,
+        })
+        part_request_id = f"{base_request_id}-{index}"
         try:
-            for index, item in enumerate(slices, start=1):
-                if group_cancel is not None and group_cancel.is_set():
-                    break
-                emit({
-                    "type": "part_start",
+            response = _ask_request(
+                AskRequest(
+                    question=item.question,
+                    session_id=None,
+                    request_id=part_request_id,
+                    mode=req.mode,
+                ),
+                cancel_event=group_cancel,
+            )
+            data = response.model_dump()
+            data["number"] = item.number
+            data["question"] = item.question
+        except HTTPException as exc:
+            data = {
+                "number": item.number,
+                "question": item.question,
+                "answer": "",
+                "display_answer": "",
+                "session_id": "",
+                "error": str(exc.detail),
+                "elapsed": 0.0,
+                "tokens": 0,
+                "cost": 0.0,
+                "steps": [],
+                "tools": [],
+                "related_problems": [],
+            }
+        except Exception as exc:  # 单题失败不拖垮整组
+            data = {
+                "number": item.number,
+                "question": item.question,
+                "answer": "",
+                "display_answer": "",
+                "session_id": "",
+                "error": f"求解失败（{type(exc).__name__}: {exc}）",
+                "elapsed": 0.0,
+                "tokens": 0,
+                "cost": 0.0,
+                "steps": [],
+                "tools": [],
+                "related_problems": [],
+            }
+        return index, data
+
+    def run() -> None:
+        done_parts: dict[int, dict] = {}
+        emit({
+            "type": "start",
+            "total": len(slices),
+            "items": [
+                {
                     "index": index,
-                    "total": len(slices),
                     "number": item.number,
                     "question": item.question,
-                })
-                part_request_id = f"{base_request_id}-{index}"
-                try:
-                    response = _ask_request(
-                        AskRequest(
-                            question=item.question,
-                            session_id=None,
-                            request_id=part_request_id,
-                            mode=req.mode,
-                        ),
-                        cancel_event=group_cancel,
-                    )
-                    data = response.model_dump()
-                    data["number"] = item.number
-                    data["question"] = item.question
-                except HTTPException as exc:
-                    data = {
-                        "number": item.number,
-                        "question": item.question,
-                        "answer": "",
-                        "display_answer": "",
-                        "session_id": "",
-                        "error": str(exc.detail),
-                        "elapsed": 0.0,
-                        "tokens": 0,
-                        "cost": 0.0,
-                        "steps": [],
-                        "tools": [],
-                        "related_problems": [],
-                    }
-                except Exception as exc:  # 单题失败不拖垮整组
-                    data = {
-                        "number": item.number,
-                        "question": item.question,
-                        "answer": "",
-                        "display_answer": "",
-                        "session_id": "",
-                        "error": f"求解失败（{type(exc).__name__}: {exc}）",
-                        "elapsed": 0.0,
-                        "tokens": 0,
-                        "cost": 0.0,
-                        "steps": [],
-                        "tools": [],
-                        "related_problems": [],
-                    }
-                done_parts.append(data)
-                emit({
-                    "type": "part_done",
-                    "index": index,
-                    "total": len(slices),
-                    "part": data,
-                })
+                }
+                for index, item in enumerate(slices, start=1)
+            ],
+        })
+        try:
+            # 只开两路：总耗时约减半，又不会瞬间打出整卷请求触发限流。
+            with ThreadPoolExecutor(max_workers=min(2, len(slices))) as pool:
+                futures = {
+                    pool.submit(solve_one, index, item): index
+                    for index, item in enumerate(slices, start=1)
+                }
+                for future in as_completed(futures):
+                    index, data = future.result()
+                    done_parts[index] = data
+                    emit({
+                        "type": "part_done",
+                        "index": index,
+                        "total": len(slices),
+                        "part": data,
+                    })
+            ordered = [done_parts[index] for index in sorted(done_parts)]
             emit({
                 "type": "done",
                 "total": len(slices),
-                "parts": done_parts,
+                "parts": ordered,
                 "elapsed": round(
-                    sum(float(item.get("elapsed") or 0) for item in done_parts), 2
+                    sum(float(item.get("elapsed") or 0) for item in ordered), 2
                 ),
-                "tokens": sum(int(item.get("tokens") or 0) for item in done_parts),
-                "cost": round(sum(float(item.get("cost") or 0) for item in done_parts), 6),
+                "tokens": sum(int(item.get("tokens") or 0) for item in ordered),
+                "cost": round(sum(float(item.get("cost") or 0) for item in ordered), 6),
             })
         finally:
             drop_cancel(req.request_id, group_cancel)

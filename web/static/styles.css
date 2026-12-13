@@ -3757,3 +3757,12 @@ button.primary:active {
     padding: 6px 11px;
   }
 }
+
+.multi-pending {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px 2px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}

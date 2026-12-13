@@ -83,6 +83,8 @@ def test_ask_paper_stream(monkeypatch):
         for line in response.text.splitlines()
         if line.startswith("data:")
     ]
+    start = [event for event in events if event.get("type") == "start"][0]
+    assert [item["number"] for item in start["items"]] == [1, 2]
     done = [event for event in events if event.get("type") == "done"][0]
     assert done["total"] == 2
     assert [part["number"] for part in done["parts"]] == [1, 2]
