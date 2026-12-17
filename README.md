@@ -1,14 +1,28 @@
-# mathcoach
+# Σ MathCoach
 
-面向 CMC（中国大学生数学竞赛）/ 考研数学的解题 Agent。
+**让每一步，都经得起追问。**
 
-输入一道题（文字或截图），它会给出**涉及的知识点、解题思路、分步过程、最终答案**，
-并从 399 道 CMC 历年真题中推荐相关题目和官方解答。
+MathCoach 是面向全国大学生数学竞赛（CMC）与考研数学的开源 AI 数学教练。截图上传一道或多道题，看到不懂的推导，点「问这一步」就能在侧栏继续问，不用复制整段解答。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![Tests](https://img.shields.io/badge/tests-499%20passed-brightgreen)](#)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/czy1202/mathcoach/releases/tag/v1.0.0)
+
+## 102 秒了解 MathCoach
+
+[![播放 MathCoach 实机演示：这个 π 是从哪来的？（1 分 42 秒）](docs/preview/cover.jpg)](https://raw.githubusercontent.com/czy1202/mathcoach/main/docs/preview/mathcoach.mp4)
+
+**[▶ 查看完整演示（1080p MP4）](https://raw.githubusercontent.com/czy1202/mathcoach/main/docs/preview/mathcoach.mp4)** · [下载 Windows 桌面版](https://github.com/czy1202/mathcoach/releases/download/v1.0.0/mathcoach-win64.zip) · [快速开始](#快速开始windows推荐)
+
+演示无需安装软件，部分浏览器会下载视频。视频使用 AI 合成旁白，等待过程已剪短。桌面版可免费下载，需要自备模型 API Key，调用模型可能收费。
+
+| 想做什么 | 演示看点 |
+| --- | --- |
+| 一张图里有多道题 | 识别截图、核对公式，再按题号切换答案。 |
+| 检查解题过程 | 展开分步推导、独立复核与工具验算记录。复核不能保证答案正确。 |
+| 追问某一步 | 保留左侧解答，在右侧追问；下次从历史记录继续。 |
+| 找类似的题练习 | 查看相关真题、按届次浏览 CMC 试卷，对照已收录的官方答案。 |
 
 ![mathcoach 首页](docs/screens/home.png)
 
